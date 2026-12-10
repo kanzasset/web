@@ -552,7 +552,6 @@ export const tr = {
   "Reference": "Referans",
   "Reference (MUST include)": "Referans (EKLENMELİDİR)",
   "Refreshes every 10 seconds": "Her 10 saniyede bir yenilenir",
-  "Regulatory disclosures": "Düzenleyici açıklamalar",
   "Remove": "Kaldır",
   "Report a security issue": "Güvenlik sorunu bildir",
   "Request": "Talep et:",

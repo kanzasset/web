@@ -636,7 +636,6 @@ function ProfHelp({ navigate }) {
             { l: 'Terms of service',       v: 'v4.2 · effective Apr 1, 2026' },
             { l: 'Privacy policy',         v: 'v3.1 · effective Mar 15, 2026' },
             { l: 'Custody agreement',      v: 'Ahlatcı Metal Refinery FZCO · v2.0' },
-            { l: 'Regulatory disclosures', v: 'DMCC, ADGM' },
           ].map((r, i, arr) => (
             <button key={i} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '14px 0', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
               <div style={{ flex: 1 }}>
