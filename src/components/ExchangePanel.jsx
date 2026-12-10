@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import {
-  WBRAND, WFONT, wfmt, wparse, wdecimals, wgroup, wregroup,
-  WRATES, WBALANCES, WMETA, wMakePriceData, wPriceDecimals, wCounterparts,
+  WBRAND, WFONT, wfmt, wparse, wdecimals, wregroup,
+  WRATES, WBALANCES, WMETA, wMakePriceData, wPriceDecimals, wCounterparts, wfloor, wamount,
 } from '../lib/index.js';
 import { WCoinDot } from './coinicons.jsx';
 import { WCard, WNum, WMonoNum, WPrimary, WSecondary, WPill } from './primitives.jsx';
@@ -129,7 +129,7 @@ function SwapBox({ label, symbol, exclude, onPick, amount, onAmount, readOnly, u
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
         {readOnly
           ? <div style={{ flex: 1, fontFamily: WFONT, fontWeight: 700, fontSize: 34, color: amount > 0 ? WBRAND.ink : WBRAND.muted2, letterSpacing: '-0.035em', fontVariantNumeric: 'tabular-nums', minWidth: 0, overflow: 'hidden' }}>{wfmt(amount, wdecimals(symbol))}</div>
-          : <input value={amount} onChange={e => onAmount(wregroup(e.target.value))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 700, fontSize: 34, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>}
+          : <input value={amount} onChange={e => onAmount(wregroup(e.target.value, symbol))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 700, fontSize: 34, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>}
         <WTokenSelect value={symbol} exclude={exclude} onChange={onPick}/>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, minHeight: 24 }}>
@@ -137,9 +137,9 @@ function SwapBox({ label, symbol, exclude, onPick, amount, onAmount, readOnly, u
         {showPct && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[25, 50, 75].map(p => (
-              <button key={p} onClick={() => onAmount(wgroup(String((balance || 0) * p / 100)))} style={{ background: WBRAND.white, border: `1px solid ${WBRAND.line}`, cursor: 'pointer', padding: '4px 10px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
+              <button key={p} onClick={() => onAmount(wamount((balance || 0) * p / 100, symbol))} style={{ background: WBRAND.white, border: `1px solid ${WBRAND.line}`, cursor: 'pointer', padding: '4px 10px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
             ))}
-            <button onClick={() => onAmount(wgroup(String(balance || 0)))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '4px 10px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX', 'MAKS')}</button>
+            <button onClick={() => onAmount(wamount(balance || 0, symbol))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '4px 10px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX', 'MAKS')}</button>
           </div>
         )}
       </div>
@@ -323,9 +323,11 @@ export function WExchangePanel({ navigate }) {
   const pickFrom = (s) => { if (s === to) setTo(from); setFrom(s); };
   const pickTo   = (s) => { if (s === from) setFrom(to); setTo(s); };
   const flip = () => { setFrom(to); setTo(from); setAmount(''); };
+  // Switching the pay asset re-applies its precision to what was typed.
+  useEffect(() => { setAmount(a => wregroup(a, from)); }, [from]);
 
   const amt = wparse(amount);
-  const out = (WRATES[from] && WRATES[to]) ? amt * WRATES[from] / WRATES[to] : 0;
+  const out = (WRATES[from] && WRATES[to]) ? wfloor(amt * WRATES[from] / WRATES[to], to) : 0;
   const payBalance = WBALANCES[from] ?? 0;
   const insufficient = amt > payBalance + 1e-9;
   const canSubmit = out > 0 && !insufficient;
@@ -334,7 +336,7 @@ export function WExchangePanel({ navigate }) {
   // fee-free; any other (cross-currency) conversion carries an FX fee.
   const currencyFeePct = (from === 'AED' || to === 'AED') ? 0 : 0.10;
   const slip = parseFloat(slippage) || 0;
-  const minReceived = out * (1 - slip / 100);
+  const minReceived = wfloor(out * (1 - slip / 100), to);
 
   // Chart: put the crypto asset on top and the fiat/stable quote below, so a
   // pair like AGOLD/AED reads as a market even when you pay with the fiat side.

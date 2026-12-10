@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wgroup, wregroup, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, wCounterparts } from '../lib/index.js';
+import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, wCounterparts } from '../lib/index.js';
 import { WIcon } from '../components/icons.jsx';
 import { AGOLDMark } from '../components/coinicons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill } from '../components/primitives.jsx';
@@ -58,8 +58,12 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
   const switchTo = (s) => { if (s === side) return; setSide(s); setAmount(''); };
   const flip = () => switchTo(side === 'buy' ? 'sell' : 'buy');
 
+  const paySymbol  = side === 'sell' ? 'AGOLD' : from.symbol;
+  const recvSymbol = side === 'buy' ? 'AGOLD' : to.symbol;
+  // Switching the pay asset re-applies its precision to what was typed.
+  useEffect(() => { setAmount(a => wregroup(a, paySymbol)); }, [paySymbol]);
   const amt = wparse(amount);
-  const out = side === 'buy' ? amt * from.rate : amt * to.rate;
+  const out = wfloor(side === 'buy' ? amt * from.rate : amt * to.rate, recvSymbol);
 
   // The non-AGOLD asset drives the chart quote + fee panel
   const counter   = side === 'buy' ? from : to;
@@ -78,8 +82,7 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
 
   // Pay / receive box config
   const payBalance = side === 'sell' ? WBALANCES.AGOLD : from.balance;
-  const paySymbol  = side === 'sell' ? 'AGOLD' : from.symbol;
-  const outDecimals = side === 'buy' ? 4 : wdecimals(to.symbol);
+  const outDecimals = wdecimals(recvSymbol);
   const insufficient = amt > payBalance + 1e-9;
   const canSubmit = out > 0 && !insufficient;
 
@@ -115,7 +118,7 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
             <div style={{ padding: mobile ? '18px 16px 22px' : '22px 24px 26px' }}>
               <WEyebrow>{t('You pay')}</WEyebrow>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-                <input value={amount} onChange={e => setAmount(wregroup(e.target.value))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 36, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
+                <input value={amount} onChange={e => setAmount(wregroup(e.target.value, paySymbol))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 36, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
                 {side === 'buy'
                   ? <WAssetSelector value={from.symbol} options={buySources} onChange={s => setFrom(buySources.find(x => x.symbol === s))}/>
                   : <AGOLDChip/>}
@@ -127,9 +130,9 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 {[25, 50, 75].map(p => (
-                  <button key={p} onClick={() => setAmount(wgroup(String(payBalance * p / 100)))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
+                  <button key={p} onClick={() => setAmount(wamount(payBalance * p / 100, paySymbol))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
                 ))}
-                <button onClick={() => setAmount(wgroup(String(payBalance)))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
+                <button onClick={() => setAmount(wamount(payBalance, paySymbol))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
               </div>
             </div>
 
@@ -150,7 +153,7 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
               </div>
               <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 8 }}>
                 {side === 'buy'
-                  ? <>{t('Equivalent to')} <WMonoNum size={12}>{wfmt(out, 4)} g</WMonoNum> {t('of physical gold')}</>
+                  ? <>{t('Equivalent to')} <WMonoNum size={12}>{wfmt(out, wdecimals('AGOLD'))} g</WMonoNum> {t('of physical gold')}</>
                   : t('Settles to your Kanzasset {sym} balance instantly').replace('{sym}', to.symbol)}
               </div>
             </div>
@@ -184,8 +187,8 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
 
           <WPrimary size="lg" tone={side === 'buy' ? 'green' : 'red'} onClick={() => canSubmit && setConfirming(true)} disabled={!canSubmit} style={{ width: '100%', justifyContent: 'center' }}>
             {side === 'buy'
-              ? `${t('Buy')} ${wfmt(out, 4)} AGOLD`
-              : `${t('Sell')} ${wfmt(amt, 4)} AGOLD`}
+              ? `${t('Buy')} ${wfmt(out, wdecimals('AGOLD'))} AGOLD`
+              : `${t('Sell')} ${wfmt(amt, wdecimals('AGOLD'))} AGOLD`}
           </WPrimary>
 
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', background: WBRAND.redSoft, borderRadius: 10 }}>
@@ -259,7 +262,7 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
                   <div style={{ fontFamily: WMONO, fontSize: 10, color: WBRAND.muted, marginTop: 2 }}>{tx.ts.slice(11, 16)}</div>
                 </div>
                 {showType && <span style={{ fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: isBuy ? WBRAND.positive : WBRAND.ink }}>{isBuy ? t('Buy') : t('Sell')}</span>}
-                <WMonoNum size={12} color={isBuy ? WBRAND.positive : WBRAND.ink} weight={500}>{isBuy ? '+' : '−'}{wfmt(Math.abs(tx.amount), 4)} AGOLD</WMonoNum>
+                <WMonoNum size={12} color={isBuy ? WBRAND.positive : WBRAND.ink} weight={500}>{isBuy ? '+' : '−'}{wfmt(Math.abs(tx.amount), wdecimals('AGOLD'))} AGOLD</WMonoNum>
                 {showValue && <WMonoNum size={12} color={WBRAND.muted}>{tx.paid}</WMonoNum>}
                 {compactSt
                   ? <span title={t(done ? 'Completed' : 'Pending')} style={{ justifySelf: 'start', width: 9, height: 9, borderRadius: 5, background: done ? WBRAND.positive : WBRAND.warn }}/>
@@ -321,13 +324,13 @@ function TradeProgressModal({ side, amt, out, asset, onClose, onTrack }) {
         { id: 'submitted',  title: t('Order received'),       sub: t('Order accepted and queued') },
         { id: 'locked',     title: t('Payment locked'),       sub: () => `${wfmt(amt, wdecimals(asset.symbol))} ${asset.symbol} ${t('reserved from balance')}` },
         { id: 'processing', title: t('Processing on-chain'),  sub: t('Issuing your gold tokens') },
-        { id: 'done',       title: t('AGOLD credited'),        sub: () => `${wfmt(out, 4)} AGOLD ${t('credited to your wallet')}` },
+        { id: 'done',       title: t('AGOLD credited'),        sub: () => `${wfmt(out, wdecimals('AGOLD'))} AGOLD ${t('credited to your wallet')}` },
       ]
     : [
         { id: 'submitted', title: t('Order received'),     sub: t('Order accepted and queued') },
         { id: 'settling',  title: t('Settling to balance'), sub: () => `${t('Converting at')} 1 AGOLD = ${wfmt(asset.rate, wdecimals(asset.symbol))} ${asset.symbol}` },
         { id: 'credited',  title: t('Funds credited'),      sub: () => `${wfmt(out, wdecimals(asset.symbol))} ${asset.symbol} ${t('added to your wallet')}` },
-        { id: 'done',      title: t('Finalising sale'),     sub: () => `${wfmt(amt, 4)} ${t('AGOLD removed from circulation')}` },
+        { id: 'done',      title: t('Finalising sale'),     sub: () => `${wfmt(amt, wdecimals('AGOLD'))} ${t('AGOLD removed from circulation')}` },
       ];
   const [active, setActive] = useState(0);
   const [stamps, setStamps] = useState({});
@@ -342,7 +345,7 @@ function TradeProgressModal({ side, amt, out, asset, onClose, onTrack }) {
   }, []);
 
   const done = active >= STEPS.length - 1;
-  const headAmount = side === 'buy' ? `${wfmt(out, 4)} AGOLD` : `${wfmt(out, wdecimals(asset.symbol))} ${asset.symbol}`;
+  const headAmount = side === 'buy' ? `${wfmt(out, wdecimals('AGOLD'))} AGOLD` : `${wfmt(out, wdecimals(asset.symbol))} ${asset.symbol}`;
   const headLabel = done
     ? (side === 'buy' ? t('Buy complete') : t('Sell complete'))
     : (side === 'buy' ? t('Buying') : t('Selling'));

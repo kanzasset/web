@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wgroup, wregroup, WBALANCES, WMETA, WTXS } from '../lib/index.js';
+import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WBALANCES, WMETA, WTXS } from '../lib/index.js';
 import { TxHistoryCard } from '../components/shared.jsx';
 import { getAuthChannel } from '../lib/authChannel.js';
 import { t, tf } from '../lib/i18n.js';
@@ -182,8 +182,10 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
   const remainingDaily = isFiat ? Math.max(0, dailyLimit(CLIENT.tier, ccy) - (WITHDRAWN_TODAY[ccy] || 0)) : Infinity;
   const threshold = isFiat ? approvalThreshold(ccy) : null;
 
+  // Switching the asset re-applies its precision to what was typed.
+  useEffect(() => { setAmount(a => wregroup(a, ccy)); }, [ccy]);
   const amt = wparse(amount);
-  const receive = Math.max(0, amt - fee);
+  const receive = wfloor(Math.max(0, amt - fee), ccy);
   const codeFull = code.every(d => d !== '');
   const destination = whitelist.find(w => w.id === destId);
   const needsApproval = isFiat && threshold != null && amt > threshold;
@@ -219,7 +221,7 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
             <div style={{ padding: '20px 22px' }}>
               <WEyebrow>{t('From')}</WEyebrow>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-                <input value={amount} onChange={e => setAmount(wregroup(e.target.value))} inputMode="decimal" placeholder="0.00" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 30, color: WBRAND.ink, letterSpacing: '-0.03em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
+                <input value={amount} onChange={e => setAmount(wregroup(e.target.value, ccy))} inputMode="decimal" placeholder="0.00" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 30, color: WBRAND.ink, letterSpacing: '-0.03em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
                 <WAssetSelector
                   value={asset.symbol}
                   options={kind === 'crypto' ? cryptoAssets : fiatAssets}
@@ -252,9 +254,9 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
               {amountErr && <div role="alert" style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.red, fontWeight: 600, marginTop: 8 }}>{amountErr}</div>}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 {[25, 50, 75].map(p => (
-                  <button key={p} onClick={() => setAmount(wgroup(String(Math.min(available, remainingDaily) * p / 100)))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
+                  <button key={p} onClick={() => setAmount(wamount(Math.min(available, remainingDaily) * p / 100, ccy))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
                 ))}
-                <button onClick={() => setAmount(wgroup(String(Math.min(available, remainingDaily))))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
+                <button onClick={() => setAmount(wamount(Math.min(available, remainingDaily), ccy))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '6px 12px', borderRadius: 7, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
               </div>
             </div>
           </WCard>
@@ -333,7 +335,7 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', background: 'rgba(183,121,31,0.10)', borderRadius: 10 }}>
               {WIcon.shield(WBRAND.warn)}
               <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.ink, lineHeight: 1.5 }}>
-                {tf('Withdrawals above {amount} wait for approval by our team before they are sent.', { amount: `${wfmt(threshold, 0)} ${ccy}` })}
+                {tf('Withdrawals above {amount} wait for approval by our team before they are sent.', { amount: `${wfmt(threshold, wdecimals(ccy))} ${ccy}` })}
               </div>
             </div>
           )}

@@ -195,7 +195,9 @@ export function wgroup(value) {
 }
 
 // Re-group a string the user is typing (already in the current display style).
-export function wregroup(typed) {
+// With `symbol`, decimals beyond that asset's precision are dropped, so extra
+// digits can't be typed or pasted, and switching asset trims the value.
+export function wregroup(typed, symbol) {
   const { th, dec } = _seps();
   let s = String(typed ?? '');
   if (s === '') return '';
@@ -207,6 +209,11 @@ export function wregroup(typed) {
   }
   if (out === '') return '';
   let [int, frac] = out.split(dec);
+  if (symbol && seenDec) {
+    const d = wdecimals(symbol);
+    if (d === 0) seenDec = false;
+    frac = (frac || '').slice(0, d);
+  }
   int = (int || '').replace(/^0+(?=\d)/, '');
   if (int === '') int = '0';
   int = int.replace(/\B(?=(\d{3})+(?!\d))/g, th);
@@ -240,9 +247,39 @@ export const WCHANGE24 = {
   AGOLD: 0.24, USDT: 0.00, USDC: -0.01,
 };
 
+// ─── Amount precision (single source of truth) ───────────────
+// Decimals each asset is entered, computed and displayed with.
+// AGOLD: 1 AGOLD = 1 gram, so 3 decimals = 1 milligram.
+export const WPRECISION = {
+  AED: 2, USD: 2, EUR: 2,
+  USDT: 2, USDC: 2,
+  AGOLD: 3,
+};
+
 export function wdecimals(s) {
-  if (s === 'AGOLD') return 4;
-  return 2;
+  return WPRECISION[s] ?? 2;
+}
+
+// Scale to integer units without float noise (0.29 * 100 = 28.999…).
+const _units = (n, s) => Number((Number(n || 0) * 10 ** wdecimals(s)).toPrecision(12));
+
+// Round down to the asset's precision — for amounts the client receives,
+// and for amounts capped by a balance (25/50/75/MAX).
+export function wfloor(n, s) {
+  return Math.floor(_units(n, s)) / 10 ** wdecimals(s);
+}
+
+// Round half-up to the asset's precision — for amounts the client pays.
+export function wround(n, s) {
+  return Math.round(_units(n, s)) / 10 ** wdecimals(s);
+}
+
+// A number as an input string in the current display style, rounded down
+// to the asset's precision, without trailing zeros (e.g. "1,234.5").
+export function wamount(n, s) {
+  let str = wfloor(n, s).toFixed(wdecimals(s));
+  if (str.includes('.')) str = str.replace(/0+$/, '').replace(/\.$/, '');
+  return wgroup(str);
 }
 
 // Symbols that can be traded against each other on the exchange (excludes pure fiat).

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wgroup, wregroup, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, DELIVERY_STAGES, wCounterparts } from '../lib/index.js';
+import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, DELIVERY_STAGES, wCounterparts } from '../lib/index.js';
 import { WIcon } from '../components/icons.jsx';
 import { AGOLDMark } from '../components/coinicons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill } from '../components/primitives.jsx';
@@ -14,7 +14,7 @@ function RedeemDigital({ targets, to, setTo, navigate }) {
   const [amount, setAmount] = useState('');
   const [redeeming, setRedeeming] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const out = wparse(amount) * to.rate;
+  const out = wfloor(wparse(amount) * to.rate, to.symbol);
 
   return (
     <>
@@ -30,19 +30,19 @@ function RedeemDigital({ targets, to, setTo, navigate }) {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-            <input value={amount} onChange={e => setAmount(wregroup(e.target.value))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 36, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
+            <input value={amount} onChange={e => setAmount(wregroup(e.target.value, 'AGOLD'))} inputMode="decimal" placeholder="0" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, fontFamily: WFONT, fontWeight: 800, fontSize: 36, color: WBRAND.ink, letterSpacing: '-0.035em', width: 0, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}/>
             <div style={{ background: WBRAND.white, color: WBRAND.ink, border: `1px solid ${WBRAND.line2}`, borderRadius: 999, padding: '6px 14px 6px 6px', display: 'flex', alignItems: 'center', gap: 10 }}>
               <AGOLDMark size={28}/>
               <span style={{ fontFamily: WFONT, fontWeight: 700, fontSize: 14 }}>AGOLD</span>
             </div>
           </div>
           <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 8, display: 'flex', justifyContent: 'space-between' }}>
-            <span>{t('Balance')}: <WMonoNum size={12}>{wfmt(WBALANCES.AGOLD, 4)}</WMonoNum> AGOLD</span>
+            <span>{t('Balance')}: <WMonoNum size={12}>{wfmt(WBALANCES.AGOLD, wdecimals('AGOLD'))}</WMonoNum> AGOLD</span>
             <span style={{ display: 'flex', gap: 6 }}>
               {[25, 50, 75].map(p => (
-                <button key={p} onClick={() => setAmount(wgroup(String(WBALANCES.AGOLD * p / 100)))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '2px 8px', borderRadius: 6, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
+                <button key={p} onClick={() => setAmount(wamount(WBALANCES.AGOLD * p / 100, 'AGOLD'))} style={{ background: WBRAND.surface, border: 'none', cursor: 'pointer', padding: '2px 8px', borderRadius: 6, fontFamily: WFONT, fontSize: 11, fontWeight: 600, color: WBRAND.ink }}>{p}%</button>
               ))}
-              <button onClick={() => setAmount(wgroup(String(WBALANCES.AGOLD)))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '2px 8px', borderRadius: 6, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
+              <button onClick={() => setAmount(wamount(WBALANCES.AGOLD, 'AGOLD'))} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '2px 8px', borderRadius: 6, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red }}>{t('MAX')}</button>
             </span>
           </div>
         </div>
@@ -147,7 +147,7 @@ function RedeemDigitalModal({ burn, out, to, onClose, onTrack }) {
     { id: 'submitted', title: t('Redeem request received'), sub: t('Order accepted and queued') },
     { id: 'settling',  title: t('Settling to balance'),     sub: () => `${t('Converting at')} 1 AGOLD = ${wfmt(to.rate, wdecimals(to.symbol))} ${to.symbol}` },
     { id: 'credited',  title: t('Funds credited'),          sub: () => `${wfmt(out, wdecimals(to.symbol))} ${to.symbol} ${t('added to your wallet')}` },
-    { id: 'burning',   title: t('Burning AGOLD'),            sub: () => `${wfmt(burn, 4)} ${t('AGOLD removed from circulation')}` },
+    { id: 'burning',   title: t('Burning AGOLD'),            sub: () => `${wfmt(burn, wdecimals('AGOLD'))} ${t('AGOLD removed from circulation')}` },
   ];
   const [active, setActive] = useState(0);
   const [stamps, setStamps] = useState({});
@@ -271,7 +271,7 @@ function RedeemPhysicalWeb({ navigate }) {
             </div>
           </div>
           <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 8, fontVariantNumeric: 'tabular-nums', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <span>{t('Balance')}: <WMonoNum size={12}>{wfmt(WBALANCES.AGOLD, 4)}</WMonoNum> AGOLD</span>
+            <span>{t('Balance')}: <WMonoNum size={12}>{wfmt(WBALANCES.AGOLD, wdecimals('AGOLD'))}</WMonoNum> AGOLD</span>
             <button onClick={() => setKgPicked(maxKg)} style={{ background: WBRAND.redSoft, border: 'none', cursor: 'pointer', padding: '2px 8px', borderRadius: 6, fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red, flexShrink: 0 }}>{t('MAX')}</button>
           </div>
         </div>
@@ -308,7 +308,7 @@ function RedeemPhysicalWeb({ navigate }) {
         <div style={{ padding: '4px 22px 8px' }}>
           {[
             { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
-            { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
+            { l: 'Amount',            v: `${wfmt(kgPicked * 1000, wdecimals('AGOLD'))} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
             { l: 'Shipping',          v: `${t('Courier', 'Kurye')} · AED 120` },
             { l: 'Estimated arrival', v: t('3–5 business days') },
           ].map((r, i, arr) => (
@@ -356,7 +356,7 @@ function RedeemPhysicalWeb({ navigate }) {
             <div style={{ padding: '6px 24px 4px' }}>
               {[
                 { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
-                { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
+                { l: 'Amount',            v: `${wfmt(kgPicked * 1000, wdecimals('AGOLD'))} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
                 { l: 'Ship to',           v: addr ? `${addr.label} · ${addr.city} — ${addr.line}, ${addr.country}` : '—' },
                 { l: 'Shipping',          v: `${t('Courier', 'Kurye')} · AED 120` },
                 { l: 'Estimated arrival', v: t('3–5 business days') },
@@ -420,7 +420,7 @@ function RedeemPhysicalWeb({ navigate }) {
               {[
                 { t: t('Minimum 1 kg'), d: t('Physical redemption starts at one 1 kg bar — equal to 1,000 AGOLD.') },
                 { t: t('Whole-kilogram multiples'), d: t('Bars are cast in 1 kg units, so you can only redeem whole kilograms (1, 2, 3 …). Fractional amounts stay in your digital balance.') },
-                { t: t('Up to your balance'), d: t('With {bal} AGOLD you can take delivery of up to {kg} kg right now.').replace('{bal}', wfmt(WBALANCES.AGOLD, 0)).replace('{kg}', maxKg) },
+                { t: t('Up to your balance'), d: t('With {bal} AGOLD you can take delivery of up to {kg} kg right now.').replace('{bal}', wfmt(WBALANCES.AGOLD, wdecimals('AGOLD'))).replace('{kg}', maxKg) },
               ].map((r, i) => (
                 <div key={i} style={{ display: 'flex', gap: 12 }}>
                   <div style={{ width: 22, height: 22, borderRadius: 11, background: WBRAND.redSoft, color: WBRAND.red, display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: WFONT, fontSize: 11, fontWeight: 800 }}>{i + 1}</div>
@@ -447,7 +447,7 @@ function RedeemPhysicalModal({ kg, addr, onClose, onTrack }) {
   const rows = [
     { l: t('Request no', 'Talep no'),         v: orderRef, mono: true },
     { l: t('Amount', 'Miktar'),               v: `${kg} × 1 kg ${t('bar', 'külçe')}` },
-    { l: t('Gold', 'Altın'),                  v: `${wfmt(kg * 1000, 4)} AGOLD` },
+    { l: t('Gold', 'Altın'),                  v: `${wfmt(kg * 1000, wdecimals('AGOLD'))} AGOLD` },
     { l: t('Ship to', 'Teslimat adresi'),     v: addr ? `${addr.label} · ${addr.city}` : '—' },
     { l: t('Carrier', 'Taşıyıcı'),            v: t('Courier', 'Kurye') },
     { l: t('Status', 'Durum'),                v: t('Processing', 'İşleniyor'), pill: true },
@@ -600,7 +600,7 @@ export function WebRedeem({ navigate, onOpenTx }) {
                   <WMonoNum size={12}>{tx.ts.slice(0, 10)}</WMonoNum>
                   <div style={{ fontFamily: WMONO, fontSize: 10, color: WBRAND.muted, marginTop: 2 }}>{tx.ts.slice(11, 16)}</div>
                 </div>
-                <WMonoNum size={12} color={WBRAND.ink}>{wfmt(Math.abs(tx.amount), 4)} AGOLD</WMonoNum>
+                <WMonoNum size={12} color={WBRAND.ink}>{wfmt(Math.abs(tx.amount), wdecimals('AGOLD'))} AGOLD</WMonoNum>
                 <WMonoNum size={12} color={WBRAND.ink}>{t(tx.paid)}</WMonoNum>
                 <WMonoNum size={11} color={WBRAND.muted}>{wfmt(WRATES.AGOLD)} USDT</WMonoNum>
                 <WPill tone={tx.status === 'completed' ? 'positive' : 'warn'} style={{ justifySelf: 'start' }}>{t(tx.status[0].toUpperCase() + tx.status.slice(1))}</WPill>
