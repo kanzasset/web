@@ -20,7 +20,6 @@ const NOTIF_GROUPS = [
     items: [
       { id: 'n5', tone: 'positive', unread: false, type: 'Deposit',  title: 'Deposit received',                  sub: '5,000.00 USDT · Ethereum · 12 confirmations',           time: 'Yesterday',    actionLabel: 'View tx' },
       { id: 'n10', tone: 'positive', unread: false, type: 'Deposit', title: 'Deposit received',                  sub: '80,000.00 AED · May 6 · from AE•• •••• 6590',           time: 'Yesterday',    actionLabel: 'View tx' },
-      { id: 'n6', tone: 'positive', unread: false, type: 'Vault',    title: 'Vault audit published',             sub: 'Bureau Veritas · April 2026 attestation',               time: 'Yesterday',    actionLabel: 'Open report' },
     ],
   },
   {

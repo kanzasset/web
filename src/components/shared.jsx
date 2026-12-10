@@ -354,7 +354,6 @@ export function ProofOfReserveCard() {
   const rows = [
     { k: t('Tokens in circulation'), v: '142,718.4203 AGOLD' },
     { k: t('Physical gold reserve'), v: '142.72 kg' },
-    { k: t('Last audit'), v: t('May 28, 2026', '28 May 2026') },
     { k: t('Reserve ratio'), v: '100.00%' },
   ];
   return (
@@ -367,7 +366,7 @@ export function ProofOfReserveCard() {
               <span style={{ fontFamily: WFONT, fontSize: 14, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.01em' }}>{t('Proof of Reserve')}</span>
               <WPill tone="positive">{WIcon.check(WBRAND.positive)} {t('Verified')}</WPill>
             </div>
-            <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>Ahlatcı Metal Refinery FZCO · {t('audited by Bureau Veritas')}</div>
+            <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>Ahlatcı Metal Refinery FZCO</div>
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>

@@ -11,8 +11,8 @@ import { ZAND_BANK_NAME } from '../lib/fiatConfig.js';
 // AGOLD team decides on the change request; delete this file once
 // "zand_va" is approved. Sample data only.
 const LEGACY_COMPANY_ACCOUNT = {
-  beneficiary: 'Kanzasset DMCC',
-  address: 'Almas Tower, JLT, Dubai, UAE',
+  beneficiary: 'Kanzasset FZCO',
+  address: 'Unit UT-12-CO-56, DMCC Business Centre, Level 12, Uptown Tower, Dubai, UAE',
   bank: ZAND_BANK_NAME,
   iban: 'AE12 0860 0000 0000 1234 567',
 };

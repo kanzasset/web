@@ -230,7 +230,7 @@ function RedeemPhysicalWeb({ navigate }) {
   const mobile = useIsMobile();
   const addresses = [
     { id: 'h', label: 'Home',     city: 'Dubai',    line: 'Marina Plaza, Tower 1, Apt 2208',   country: 'UAE' },
-    { id: 'o', label: 'Office',   city: 'Dubai',    line: 'DMCC Almas Tower, Floor 38',        country: 'UAE' },
+    { id: 'o', label: 'Office',   city: 'Dubai',    line: 'JLT Cluster Y, Floor 38'   ,        country: 'UAE' },
     { id: 'i', label: 'Istanbul', city: 'Istanbul', line: 'Levent Mah. Büyükdere Cad. No:185', country: 'Türkiye' },
   ];
   const maxKg = Math.max(1, Math.floor(WBALANCES.AGOLD / 1000));

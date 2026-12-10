@@ -347,7 +347,7 @@ function ProfDestinations({ navigate }) {
   const [shipDef, setShipDef] = useState(0);
   const shipAddrs = [
     { label: 'Home',     city: 'Dubai',    line: 'Marina Plaza, Tower 1, Apt 2208',   country: 'UAE'     },
-    { label: 'Office',   city: 'Dubai',    line: 'DMCC Almas Tower, Floor 38',        country: 'UAE'     },
+    { label: 'Office',   city: 'Dubai',    line: 'JLT Cluster Y, Floor 38'   ,        country: 'UAE'     },
     { label: 'Istanbul', city: 'Istanbul', line: 'Levent Mah. Büyükdere Cad. No:185', country: 'Türkiye' },
   ];
 
@@ -584,7 +584,6 @@ function ProfPrefs() {
           {[
             { l: 'Mint & redeem confirmations',  on: true  },
             { l: 'Deposit & withdrawal updates', on: true  },
-            { l: 'Vault audit reports',          on: true  },
             { l: 'Price alerts',                 on: false },
             { l: 'Marketing & product updates',  on: false },
           ].map((r, i) => (

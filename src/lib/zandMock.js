@@ -67,7 +67,7 @@ export function validateUaeIban(input) {
 const VAS = {
   AED: { accountId: 'VA-AED-100742', iban: 'AE950860000009876543210', currency: 'AED', status: 'Active' },
   USD: { accountId: 'VA-USD-100742', iban: 'AE120860000005501238842', currency: 'USD', status: 'Active' },
-  EUR: { accountId: 'VA-EUR-100742', iban: 'AE480330000009090807766', currency: 'EUR', status: 'Active' },
+  EUR: { accountId: 'VA-EUR-100742', iban: 'AE920860000007744219036', currency: 'EUR', status: 'Active' },
 };
 
 // What the deposit screen should show for a currency:
