@@ -593,7 +593,6 @@ export const tr = {
   "Ships to": "Teslimat",
   "Show": "Göster",
   "Showing": "Gösterilen",
-  "shown · sorted by value": "gösteriliyor · değere göre sıralı",
   "Sign in": "Giriş yap",
   "Sign in with passkey": "Geçiş anahtarıyla giriş yap",
   "Sign out": "Çıkış yap",

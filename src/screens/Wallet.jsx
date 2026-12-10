@@ -89,7 +89,7 @@ export function WebWallet({ navigate }) {
 
       <WCard padding={0}>
         <div style={{ padding: '18px 22px 14px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', flexDirection: mobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 12 : 0 }}>
-          <WSectionTitle title={t('All assets')} sub={`${assets.length} ${t('of')} ${allAssets.length} ${t('shown · sorted by value')}`} style={{ marginBottom: 0 }}/>
+          <WSectionTitle title={t('All assets')} style={{ marginBottom: 0 }}/>
         </div>
 
         <div style={{ overflowX: (mobile || tableScroll) ? 'auto' : 'visible', WebkitOverflowScrolling: 'touch' }}>
