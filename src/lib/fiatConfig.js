@@ -1,4 +1,4 @@
-// ─── Fiat (bank money) configuration ──────────────────────────
+// ─── Fiat and withdrawal configuration ────────────────────────
 // Source: Zand Bank integration brief (10 Dec 2026), section 6.
 // Values marked PLACEHOLDER are open decisions. They are here only so the
 // prototype can show the behaviour; replace them once the owner decides.
@@ -30,13 +30,27 @@ export const FIAT_CONFIG = {
   // Set to null to switch the approval notice off. Decided by: CFO, CO/MLRO.
   fiat_withdrawal_approval_threshold: { AED: 50000, USD: 15000, EUR: 15000 },
 
-  // Daily fiat withdrawal limit per verification tier, in the withdrawal
-  // currency. PLACEHOLDER: stands in for the OMS 14B.1 working values, which
-  // are provisional. Decided by: CFO, CO/MLRO.
-  fiat_withdrawal_daily_limit_by_tier: {
-    tier1: { AED: 50000,  USD: 15000, EUR: 15000 },
-    tier2: { AED: 250000, USD: 70000, EUR: 65000 },
+  // Daily withdrawal limits in AED per client limit tier (OMS 14B.1 working
+  // values). PROVISIONAL: to be confirmed by the CFO and CO/MLRO. One limit
+  // covers all crypto (virtual asset) withdrawals of the day, the other all
+  // fiat withdrawals of the day. Shown in the asset being withdrawn, converted
+  // with the app's sample rates.
+  withdrawal_daily_limit_aed_by_tier: {
+    retail_standard:  { va: 500000,  fiat: 1000000 },
+    retail_high_risk: { va: 100000,  fiat: 200000 },
+    qualified:        { va: 5000000, fiat: 10000000 },
   },
+
+  // Limit tier of the sample client (not the verification tier shown in the app).
+  client_limit_tier: 'retail_standard',
+
+  // Waiting period before a newly added crypto withdrawal address can be used
+  // (OMS 12.3(b)).
+  crypto_address_cooling_off_hours: 24,
+
+  // Fee per crypto withdrawal, in the asset withdrawn. null = not set: the app
+  // shows "As per the fee schedule" and deducts nothing. Decided by: CFO.
+  va_withdrawal_fee: { AGOLD: null, USDT: null, USDC: null },
 
   // Flat fee per fiat withdrawal, in the withdrawal currency. AED paid out on
   // a redemption carries no fee (OMS 12.8). Decided by: CFO.
@@ -55,4 +69,6 @@ export const ZAND_SWIFT_BIC = 'ZANDAEAA';
 export const enabledFiat = () => FIAT_CONFIG.enabled_fiat_currencies;
 export const showSwift = () => enabledFiat().some(c => c === 'USD' || c === 'EUR');
 export const approvalThreshold = (ccy) => FIAT_CONFIG.fiat_withdrawal_approval_threshold?.[ccy] ?? null;
-export const dailyLimit = (tier, ccy) => FIAT_CONFIG.fiat_withdrawal_daily_limit_by_tier?.[tier]?.[ccy] ?? 0;
+// Daily limit in AED for 'va' (crypto) or 'fiat' withdrawals of the sample client.
+export const dailyLimitAed = (kind) => FIAT_CONFIG.withdrawal_daily_limit_aed_by_tier?.[FIAT_CONFIG.client_limit_tier]?.[kind] ?? 0;
+export const vaWithdrawalFee = (asset) => FIAT_CONFIG.va_withdrawal_fee?.[asset] ?? null;

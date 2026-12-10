@@ -14,13 +14,12 @@ import { WebRedeem, WebPhysicalRedeem } from './screens/Redeem.jsx';
 import { WebTrade } from './screens/Trade.jsx';
 import { WebDeposit } from './screens/Deposit.jsx';
 import { WebWithdraw } from './screens/Withdraw.jsx';
-import { WebBankAccounts } from './screens/BankAccounts.jsx';
 import { WebActivity } from './screens/Activity.jsx';
 import { WebSupport } from './screens/Support.jsx';
 import { WebProfile } from './screens/Profile.jsx';
 import { WTxDetailModal } from './components/TxDetailModal.jsx';
 
-function Screen({ active, navigate, onLogout, onOpenTx, profileSection, profileKey, supportTx, supportKey, tradeSide, tradeKey, dashboardKey, fundsAsset, fundsKey }) {
+function Screen({ active, navigate, onLogout, onOpenTx, profileSection, profileTab, profileKey, supportTx, supportKey, tradeSide, tradeKey, dashboardKey, fundsAsset, fundsKey }) {
   switch (active) {
     case 'dashboard': return <WebPortfolio key={dashboardKey} navigate={navigate} onOpenTx={onOpenTx} />;
     case 'wallet':    return <WebWallet    navigate={navigate} />;
@@ -29,10 +28,9 @@ function Screen({ active, navigate, onLogout, onOpenTx, profileSection, profileK
     case 'redeem':    return <WebRedeem    navigate={navigate} onOpenTx={onOpenTx} />;
     case 'deposit':   return <WebDeposit   key={fundsKey} navigate={navigate} onOpenTx={onOpenTx} initialAsset={fundsAsset} />;
     case 'withdraw':  return <WebWithdraw  key={fundsKey} navigate={navigate} onOpenTx={onOpenTx} initialAsset={fundsAsset} />;
-    case 'bank-accounts': return <WebBankAccounts navigate={navigate} />;
     case 'activity':  return <WebActivity  navigate={navigate} onOpenTx={onOpenTx} />;
     case 'support':   return <WebSupport   key={supportKey} navigate={navigate} prefillTx={supportTx} />;
-    case 'profile':   return <WebProfile   key={profileKey} navigate={navigate} onLogout={onLogout} initialSection={profileSection} />;
+    case 'profile':   return <WebProfile   key={profileKey} navigate={navigate} onLogout={onLogout} initialSection={profileSection} initialTab={profileTab} />;
     default:          return <WebPortfolio key={dashboardKey} navigate={navigate} onOpenTx={onOpenTx} />;
   }
 }
@@ -45,6 +43,7 @@ function AppShell({ onLogout }) {
   const [notifsOpen, setNotifsOpen] = useState(false);
   const [profileSection, setProfileSection] = useState('account');
   const [profileKey, setProfileKey] = useState(0);
+  const [profileTab, setProfileTab] = useState(undefined);   // e.g. Accounts & addresses tab
   const [detailTx, setDetailTx] = useState(null);
   const [supportTx, setSupportTx] = useState(null);
   const [supportKey, setSupportKey] = useState(0);
@@ -54,11 +53,14 @@ function AppShell({ onLogout }) {
   const [fundsAsset, setFundsAsset] = useState(undefined); // deposit/withdraw pre-selected asset
   const [fundsKey, setFundsKey] = useState(0);
 
-  const navigate = (screen, section) => {
+  // navigate(screen, section?, tab?) — tab opens a tab inside a profile section
+  // (e.g. navigate('profile', 'destinations', 'crypto')).
+  const navigate = (screen, section, tab) => {
     setActive(screen);
     setMobileNavOpen(false);
     if (screen === 'profile') {
       setProfileSection(section || 'account');
+      setProfileTab(tab);
       setProfileKey(k => k + 1);
     }
     // Opening Support from the sidebar/menu starts fresh (no linked tx)
@@ -110,6 +112,7 @@ function AppShell({ onLogout }) {
           onLogout={onLogout}
           onOpenTx={setDetailTx}
           profileSection={profileSection}
+          profileTab={profileTab}
           profileKey={profileKey}
           supportTx={supportTx}
           supportKey={supportKey}

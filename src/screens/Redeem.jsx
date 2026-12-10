@@ -5,7 +5,8 @@ import { AGOLDMark } from '../components/coinicons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill } from '../components/primitives.jsx';
 import { WPriceChart, WRangeTabs, WQuoteCountdown } from '../components/charts.jsx';
 import { WAssetSelector, WTimeline, SelectField } from '../components/shared.jsx';
-import { AddDestinationModal } from './Profile.jsx';
+import { DeliveryAddressModal } from '../components/destinations.jsx';
+import { getDeliveryAddresses, getDefaultDeliveryId } from '../lib/destinations.js';
 import { t } from '../lib/i18n.js';
 import { useIsMobile, useMediaQuery, useElementWidth } from '../lib/useResponsive.js';
 
@@ -228,19 +229,16 @@ function GoldBar({ delay = 0 }) {
 
 function RedeemPhysicalWeb({ navigate }) {
   const mobile = useIsMobile();
-  const addresses = [
-    { id: 'h', label: 'Home',     city: 'Dubai',    line: 'Marina Plaza, Tower 1, Apt 2208',   country: 'UAE' },
-    { id: 'o', label: 'Office',   city: 'Dubai',    line: 'JLT Cluster Y, Floor 38'   ,        country: 'UAE' },
-    { id: 'i', label: 'Istanbul', city: 'Istanbul', line: 'Levent Mah. Büyükdere Cad. No:185', country: 'Türkiye' },
-  ];
+  // Delivery addresses are managed in Profile → Accounts & addresses.
+  const addresses = getDeliveryAddresses();
   const maxKg = Math.max(1, Math.floor(WBALANCES.AGOLD / 1000));
   const [kgPicked, setKgPicked] = useState(1);
-  const [addrId, setAddrId] = useState('h');
+  const [addrId, setAddrId] = useState(getDefaultDeliveryId());
   const [shipping, setShipping] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [shipAddOpen, setShipAddOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const addr = addresses.find(a => a.id === addrId);
+  const addr = addresses.find(a => a.id === addrId) || addresses[0];
 
   return (
     <>
@@ -287,7 +285,10 @@ function RedeemPhysicalWeb({ navigate }) {
 
         {/* Ship to */}
         <div style={{ padding: '22px 24px 22px', background: WBRAND.surface2, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 }}>
-          <WEyebrow>{t('Ship to')}</WEyebrow>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <WEyebrow>{t('Your delivery addresses', 'Teslimat adresleriniz')}</WEyebrow>
+            <button onClick={() => navigate && navigate('profile', 'destinations', 'delivery')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red }}>{t('Manage', 'Yönet')}</button>
+          </div>
           <div style={{ marginTop: 10 }}>
             <SelectField
               value={(() => { const a = addresses.find(x => x.id === addrId) || addresses[0]; return `${a.label} · ${a.city} — ${a.line}, ${a.country}`; })()}
@@ -396,7 +397,7 @@ function RedeemPhysicalWeb({ navigate }) {
         />
       )}
 
-      {shipAddOpen && <AddDestinationModal tab="shipping" onClose={() => setShipAddOpen(false)}/>}
+      {shipAddOpen && <DeliveryAddressModal onSaved={setAddrId} onClose={() => setShipAddOpen(false)}/>}
 
       {infoOpen && (
         <div onClick={() => setInfoOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(10,10,10,0.45)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: mobile ? 12 : 24 }}>

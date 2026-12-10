@@ -8,7 +8,6 @@ import { FIAT_CONFIG, enabledFiat } from './fiatConfig.js';
 export const CLIENT = {
   legalName: 'Ahmet Yılmaz',   // VA AccountName must be at least two words
   clientNo: 'KZ-100742',
-  tier: 'tier2',
 };
 
 // ─── Demo state (code only) ──────────────────────────────────
@@ -32,6 +31,8 @@ try { if (typeof localStorage !== 'undefined') localStorage.removeItem(DEMO_KEY)
 const _subs = new Set();
 const _emit = () => _subs.forEach(fn => { try { fn(); } catch { /* noop */ } });
 export const subscribeFiat = (fn) => { _subs.add(fn); return () => _subs.delete(fn); };
+// Lets the other sample stores (crypto and delivery addresses) refresh the app.
+export const notifyChange = () => _emit();
 
 export const getDemoScenario = () => _demo.scenario;
 export const setDemoScenario = (id) => { _demo = { ..._demo, scenario: id }; _emit(); };
@@ -88,17 +89,20 @@ export function depositState(ccy) {
   return 'ready';
 }
 
-// ─── Bank accounts (the whitelist) ────────────────────────────
-// Statuses: submitted | under_review | cooling_off | active | rejected | review_due | removed
-export const BANK_STATUS = {
-  submitted:    { en: 'Submitted',     tr: 'Gönderildi',     tone: 'warn',     usable: false },
-  under_review: { en: 'Under review',  tr: 'İnceleniyor',    tone: 'warn',     usable: false },
-  cooling_off:  { en: 'Cooling-off',   tr: 'Bekleme süresi', tone: 'warn',     usable: false },
-  active:       { en: 'Active',        tr: 'Aktif',          tone: 'positive', usable: true  },
-  rejected:     { en: 'Not approved',  tr: 'Onaylanmadı',    tone: 'negative', usable: false },
-  review_due:   { en: 'Review due',    tr: 'İnceleme zamanı', tone: 'neutral', usable: true  },
-  removed:      { en: 'Removed',       tr: 'Kaldırıldı',     tone: 'neutral',  usable: false },
+// ─── Destination statuses (bank accounts and crypto addresses) ─
+// One shared set. usable: can be selected for a withdrawal. pending: still in
+// approval (listed dimmed in the flows). rejected and removed are end states.
+export const DEST_STATUS = {
+  submitted:    { en: 'Submitted',      tr: 'Gönderildi',      tone: 'warn',     usable: false, pending: true  },
+  under_review: { en: 'Under review',   tr: 'İnceleniyor',     tone: 'warn',     usable: false, pending: true  },
+  cooling_off:  { en: 'Waiting period', tr: 'Bekleme süresi',  tone: 'warn',     usable: false, pending: true  },
+  active:       { en: 'Active',         tr: 'Aktif',           tone: 'positive', usable: true,  pending: false },
+  review_due:   { en: 'Review due',     tr: 'İnceleme zamanı', tone: 'neutral',  usable: true,  pending: false },
+  rejected:     { en: 'Not approved',   tr: 'Onaylanmadı',     tone: 'negative', usable: false, pending: false },
+  removed:      { en: 'Removed',        tr: 'Kaldırıldı',      tone: 'neutral',  usable: false, pending: false },
 };
+
+// ─── Bank accounts (the whitelist) ────────────────────────────
 
 let _accounts = [
   { id: 'ba-1', bank: 'Mashreq Bank',                iban: 'AE040350000004471236590', currency: 'AED', status: 'active',       added: '2026-03-20', whitelistId: 'WL-55120' },
@@ -112,11 +116,13 @@ let _accounts = [
 ];
 
 export const getBankAccounts = () => _demo.scenario === 'no_bank'
-  ? _accounts.filter(a => !BANK_STATUS[a.status].usable)
+  ? _accounts.filter(a => !DEST_STATUS[a.status].usable)
   : _accounts;
 
 export const usableBankAccounts = (ccy) =>
-  getBankAccounts().filter(a => BANK_STATUS[a.status].usable && (!ccy || a.currency === ccy));
+  getBankAccounts().filter(a => DEST_STATUS[a.status].usable && (!ccy || a.currency === ccy));
+export const pendingBankAccounts = (ccy) =>
+  getBankAccounts().filter(a => DEST_STATUS[a.status].pending && (!ccy || a.currency === ccy));
 
 export function ibanAlreadyListed(iban) {
   const c = compactIban(iban);
@@ -143,11 +149,12 @@ export function requestRemoval(id) {
   _emit();
 }
 
-// ─── Balances used by the fiat withdrawal screen ─────────────
+// ─── Balances used by the withdrawal screen ──────────────────
 // Our ledger is the source of truth; amounts locked for pending orders,
 // redemptions or deliveries are not available to withdraw (OMS 12.2).
-export const LOCKED_FIAT = { AED: 15000, USD: 5000, EUR: 2500 };
-export const WITHDRAWN_TODAY = { AED: 12000, USD: 3000, EUR: 0 };
+export const LOCKED = { AED: 15000, USD: 5000, EUR: 2500, AGOLD: 1000, USDT: 0, USDC: 500 };
+// Already withdrawn today, in AED, across all crypto ('va') or all fiat withdrawals.
+export const WITHDRAWN_TODAY_AED = { va: 36000, fiat: 23000 };
 
 // ─── Fiat transaction status labels ──────────────────────────
 // tx.fiat.state for deposits: credited | held | reversed

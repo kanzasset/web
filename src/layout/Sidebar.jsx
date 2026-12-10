@@ -9,7 +9,6 @@ const NAV_TR = {
   Overview: 'Genel', Funds: 'Fonlar', 'AGOLD': 'AHL Altın', Account: 'Hesap',
   Dashboard: 'Al / Sat', Wallet: 'Cüzdan', Deposit: 'Para Yatır', Withdraw: 'Para Çek',
   Mint: 'Üret', Redeem: 'Boz', Activity: 'Tüm işlemler', Support: 'Destek', Profile: 'Profil',
-  'My bank accounts': 'Banka hesaplarım',
 };
 // NAV_TR overrides win; anything not listed falls back to the shared dictionary
 // (don't pass the English string as the 2nd arg — it would override the dict).
@@ -55,13 +54,6 @@ export const NAV_GROUPS = [
         icon: (c) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
           <path d="M12 20V8m0 0l-4 4m4-4l4 4" stroke={c} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
           <path d="M4 4h16" stroke={c} strokeWidth="1.7" strokeLinecap="round"/>
-        </svg>,
-      },
-      {
-        id: 'bank-accounts', label: 'My bank accounts',
-        icon: (c) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <path d="M3 9l9-5 9 5" stroke={c} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18" stroke={c} strokeWidth="1.7" strokeLinecap="round"/>
         </svg>,
       },
       {
@@ -322,6 +314,7 @@ export function WSidebar({ active, onNavigate, collapsed: collapsedProp = false,
                   {[
                     { id: 'account',  label: t('Account settings', 'Hesap ayarları') },
                     { id: 'security', label: t('Security & 2FA', 'Güvenlik ve 2FA') },
+                    { id: 'destinations', label: t('Accounts & addresses', 'Hesaplar ve adresler') },
                     { id: 'prefs',    label: t('Preferences', 'Tercihler') },
                   ].map(it => (
                     <button key={it.id} onClick={() => { setAcctOpen(false); go('profile', it.id); }} style={menuItem}>{it.label}</button>

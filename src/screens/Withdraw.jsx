@@ -1,14 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
-import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WBALANCES, WMETA, WTXS } from '../lib/index.js';
+import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WBALANCES, WMETA, WRATES } from '../lib/index.js';
 import { TxHistoryCard } from '../components/shared.jsx';
 import { getAuthChannel } from '../lib/authChannel.js';
 import { t, tf } from '../lib/i18n.js';
 import { WIcon } from '../components/icons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WMonoNum, WPill } from '../components/primitives.jsx';
 import { WAssetSelector, WCountdown } from '../components/shared.jsx';
+import { DestinationCard } from '../components/destinations.jsx';
+import { KindToggle } from './Deposit.jsx';
 import { useIsMobile, useElementWidth } from '../lib/useResponsive.js';
-import { FIAT_CONFIG, enabledFiat, approvalThreshold, dailyLimit } from '../lib/fiatConfig.js';
-import { CLIENT, usableBankAccounts, maskIban, LOCKED_FIAT, WITHDRAWN_TODAY, BANK_STATUS } from '../lib/zandMock.js';
+import { FIAT_CONFIG, enabledFiat, approvalThreshold, dailyLimitAed, vaWithdrawalFee } from '../lib/fiatConfig.js';
+import { usableBankAccounts, maskIban, LOCKED, WITHDRAWN_TODAY_AED } from '../lib/zandMock.js';
+import { usableCryptoAddresses, shortAddress } from '../lib/destinations.js';
 
 function WithdrawVerifyModal({ step, setStep, code, setCode, channel, codeFull, amount, asset, kind, destination, needsApproval, onClose, onTrack }) {
   const mobile = useIsMobile();
@@ -111,9 +114,7 @@ function WithdrawVerifyModal({ step, setStep, code, setCode, channel, codeFull, 
               </div>
               <h2 style={{ margin: '20px 0 0', fontFamily: WFONT, fontSize: 20, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.02em' }}>{t('Withdrawal submitted')}</h2>
               <div style={{ fontFamily: WFONT, fontSize: 13, color: WBRAND.muted, marginTop: 8, lineHeight: 1.55, padding: '0 8px' }}>
-                {t('Your request to send')} <strong style={{ color: WBRAND.ink }}>{amount > 0 ? wfmt(amount, wdecimals(asset.symbol)) : '0.00'} {asset.symbol}</strong> {t('to')} <strong style={{ color: WBRAND.ink }}>{destination?.title}</strong> {kind === 'crypto'
-                  ? t('has been verified and is now processing.')
-                  : needsApproval ? t('has been verified. It waits for approval by our team before it is sent.') : t('has been verified. We send it after our checks.')}
+                {t('Your request to send')} <strong style={{ color: WBRAND.ink }}>{amount > 0 ? wfmt(amount, wdecimals(asset.symbol)) : '0.00'} {asset.symbol}</strong> {t('to')} <strong style={{ color: WBRAND.ink }}>{destination?.title}</strong> {needsApproval ? t('has been verified. It waits for approval by our team before it is sent.') : t('has been verified. We send it after our checks.')}
               </div>
             </div>
 
@@ -121,8 +122,8 @@ function WithdrawVerifyModal({ step, setStep, code, setCode, channel, codeFull, 
               <div style={{ background: WBRAND.surface2, border: `1px solid ${WBRAND.line}`, borderRadius: 12, padding: '4px 16px' }}>
                 {[
                   { l: 'Request ID',        v: 'WD-' + Math.floor(100000 + Math.random() * 899999) },
-                  { l: 'Status',            v: kind === 'crypto' ? t('Processing') : t('Pending', 'Beklemede'), pill: true },
-                  { l: 'Estimated arrival', v: kind === 'crypto' ? t('≈ 3 minutes') : t('Usually same day') },
+                  { l: 'Status',            v: t('Pending', 'Beklemede'), pill: true },
+                  { l: 'Estimated arrival', v: kind === 'crypto' ? t('Within one business day', 'Bir iş günü içinde') : t('Usually same day') },
                 ].map((r, i, arr) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
                     <span style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, fontWeight: 500 }}>{t(r.l)}</span>
@@ -161,25 +162,30 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const channel = getAuthChannel();
 
-  const cryptoWhitelist = [
-    { id: 'cw-usdt', title: 'Cold wallet · USDT', sub: 'Ethereum · 0xC4e1A3…8fB9hPq', net: 'ERC-20', verified: true },
-    { id: 'cw-usdc', title: 'Cold wallet · USDC', sub: 'Ethereum · 0xA1b2C3…4D5e6F7', net: 'ERC-20', verified: true },
-    { id: 'hw-usdt', title: 'Ledger · USDT',       sub: 'Ethereum · 0x88aF12…e8WzX2k', net: 'ERC-20', verified: true },
-  ];
-  // Fiat: only the client's active (or review-due) bank accounts in the same
-  // currency as the withdrawal. No free-text IBAN.
-  const fiatWhitelist = usableBankAccounts(fiatAsset.symbol).map(a => ({
-    id: a.id, title: a.bank, sub: `${a.currency} · IBAN ${maskIban(a.iban)}`, net: a.currency, status: a.status,
-  }));
-  const whitelist = kind === 'crypto' ? cryptoWhitelist : fiatWhitelist;
-  const [destId, setDestId] = useState(whitelist[0]?.id);
-  useEffect(() => { setDestId(whitelist[0]?.id); }, [kind, fiatAsset.symbol, whitelist.length]);
-
+  // Destinations: usable entries only (active, review due). Entries still in
+  // approval are shown dimmed by DestinationCard and cannot be chosen.
   const isFiat = kind === 'fiat';
   const ccy = asset.symbol;
-  const fee = isFiat ? (FIAT_CONFIG.fiat_withdrawal_fee || 0) : 0;
-  const available = isFiat ? Math.max(0, asset.balance - (LOCKED_FIAT[ccy] || 0)) : asset.balance;
-  const remainingDaily = isFiat ? Math.max(0, dailyLimit(CLIENT.tier, ccy) - (WITHDRAWN_TODAY[ccy] || 0)) : Infinity;
+  const usable = isFiat
+    ? usableBankAccounts(ccy).map(a => ({ id: a.id, title: a.bank, detail: maskIban(a.iban) }))
+    : usableCryptoAddresses().map(a => ({ id: a.id, title: t(a.label), detail: shortAddress(a.address) }));
+  const [destId, setDestId] = useState(usable[0]?.id);
+  useEffect(() => { if (!usable.some(u => u.id === destId)) setDestId(usable[0]?.id); }, [kind, ccy, usable.length]);
+
+  // Fees: fiat from config (0 = none); crypto from va_withdrawal_fee (null =
+  // "as per the fee schedule", nothing deducted here).
+  const vaFee = isFiat ? null : vaWithdrawalFee(ccy);
+  const fee = isFiat ? (FIAT_CONFIG.fiat_withdrawal_fee || 0) : (vaFee ?? 0);
+  const available = Math.max(0, asset.balance - (LOCKED[ccy] || 0));
+  // One AED limit for all crypto withdrawals of the day, another for all fiat
+  // withdrawals of the day (OMS 14B.1, provisional). Shown in the asset.
+  const limitKind = isFiat ? 'fiat' : 'va';
+  const limitAed = dailyLimitAed(limitKind);
+  const remainingAed = Math.max(0, limitAed - (WITHDRAWN_TODAY_AED[limitKind] || 0));
+  const remainingDaily = wfloor(remainingAed * WRATES.AED / WRATES[ccy], ccy);
+  const limitHint = isFiat
+    ? tf('Daily limit for fiat withdrawals: {x} AED in total', { x: wfmt(limitAed, wdecimals('AED')) }, 'Fiat çekimleri için günlük limit: toplam {x} AED')
+    : tf('Daily limit for crypto withdrawals: {x} AED in total', { x: wfmt(limitAed, wdecimals('AED')) }, 'Kripto çekimleri için günlük limit: toplam {x} AED');
   const threshold = isFiat ? approvalThreshold(ccy) : null;
 
   // Switching the asset re-applies its precision to what was typed.
@@ -187,9 +193,9 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
   const amt = wparse(amount);
   const receive = wfloor(Math.max(0, amt - fee), ccy);
   const codeFull = code.every(d => d !== '');
-  const destination = whitelist.find(w => w.id === destId);
+  const destination = usable.find(w => w.id === destId);
   const needsApproval = isFiat && threshold != null && amt > threshold;
-  const amountErr = !isFiat || amt <= 0 ? null
+  const amountErr = amt <= 0 ? null
     : amt > available ? t('Amount is more than your available balance.')
     : amt > remainingDaily ? t('Amount is more than your remaining daily limit.')
     : null;
@@ -200,21 +206,7 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
 
       <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: twoCol ? '560px 1fr' : '1fr', gap: mobile ? 14 : 20 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, width: '100%', maxWidth: (!twoCol && !mobile) ? 620 : 'none' }}>
-          {/* Kind toggle */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, padding: 4, background: WBRAND.white, border: `1px solid ${WBRAND.line}`, borderRadius: 12 }}>
-            {[
-              { id: 'crypto', label: 'Crypto', sub: 'USDT / USDC · Ethereum' },
-              { id: 'fiat',   label: 'Fiat',   sub: 'Bank transfer · Usually same day' },
-            ].map(tk => {
-              const on = kind === tk.id;
-              return (
-                <button key={tk.id} onClick={() => setKind(tk.id)} style={{ padding: '10px 16px', border: 'none', cursor: 'pointer', background: on ? WBRAND.selBg : 'transparent', color: WBRAND.ink, borderRadius: 8, textAlign: 'left' }}>
-                  <div style={{ fontFamily: WFONT, fontWeight: 700, fontSize: 13, letterSpacing: '-0.005em' }}>{t(tk.label)}</div>
-                  <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2, fontWeight: 500 }}>{t(tk.sub)}</div>
-                </button>
-              );
-            })}
-          </div>
+          <KindToggle kind={kind} setKind={setKind} fiatSub={t('Bank transfer · Usually same day')}/>
 
           {/* Amount */}
           <WCard padding={0}>
@@ -233,24 +225,21 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
               </div>
               {/* Balance + quick-percent chips on separate rows so long
                   balances never collide with the chips (matches Buy/Sell) */}
-              {isFiat ? (
-                <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-                  {[
-                    { l: t('Balance'),                v: asset.balance },
-                    { l: t('Available to withdraw'),  v: available, hint: t('Balance minus amounts locked for pending orders, redemptions or deliveries') },
-                    { l: t('Remaining daily limit'),  v: remainingDaily },
-                  ].map(k => (
-                    <div key={k.l} title={k.hint} style={{ padding: '8px 10px', background: WBRAND.surface, borderRadius: 8, minWidth: 0 }}>
-                      <div style={{ fontFamily: WFONT, fontSize: 10, color: WBRAND.muted, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{k.l}</div>
-                      <WMonoNum size={12} style={{ display: 'block', marginTop: 3 }}>{wfmt(k.v, wdecimals(ccy))} {ccy}</WMonoNum>
+              <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
+                {[
+                  { l: t('Balance'),                v: asset.balance },
+                  { l: t('Available to withdraw'),  v: available, hint: t('Balance minus amounts locked for pending orders, redemptions or deliveries') },
+                  { l: t('Remaining daily limit'),  v: remainingDaily, hint: limitHint },
+                ].map(k => (
+                  <div key={k.l} title={k.hint} style={{ padding: '8px 10px', background: WBRAND.surface, borderRadius: 8, minWidth: 0, cursor: k.hint ? 'help' : 'default' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: WFONT, fontSize: 10, color: WBRAND.muted, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                      <span style={{ minWidth: 0 }}>{k.l}</span>
+                      {k.hint && <svg aria-label={k.hint} width="11" height="11" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="9.2" stroke="currentColor" strokeWidth="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 12 }}>
-                  {t('Balance:')} <WMonoNum size={12}>{wfmt(asset.balance, wdecimals(asset.symbol))}</WMonoNum> {asset.symbol}
-                </div>
-              )}
+                    <WMonoNum size={12} style={{ display: 'block', marginTop: 3 }}>{wfmt(k.v, wdecimals(ccy))} {ccy}</WMonoNum>
+                  </div>
+                ))}
+              </div>
               {amountErr && <div role="alert" style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.red, fontWeight: 600, marginTop: 8 }}>{amountErr}</div>}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 {[25, 50, 75].map(p => (
@@ -262,42 +251,7 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
           </WCard>
 
           {/* Destination */}
-          <WCard padding={0}>
-            <div style={{ padding: '14px 22px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{kind === 'crypto' ? t('Whitelisted addresses') : t('Bank accounts')}</div>
-                <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>{isFiat ? tf('{n} active · {ccy} only', { n: whitelist.length, ccy }) : `${whitelist.length} ${t('verified')}`}</div>
-              </div>
-              <WSecondary size="sm" icon={WIcon.plus(WBRAND.ink)} onClick={isFiat ? () => navigate('bank-accounts') : undefined}>{isFiat ? t('Manage') : t('Add new')}</WSecondary>
-            </div>
-            <div style={{ padding: '4px 0' }}>
-              {isFiat && whitelist.length === 0 && (
-                <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
-                  <div style={{ fontFamily: WFONT, fontSize: 13, color: WBRAND.ink, lineHeight: 1.5 }}>{tf('You have no active {ccy} bank account. Add one to withdraw.', { ccy })}</div>
-                  <WPrimary icon={WIcon.plus(WBRAND.onBrand)} onClick={() => navigate('bank-accounts')}>{t('Add a bank account')}</WPrimary>
-                </div>
-              )}
-              {whitelist.map((it, i) => {
-                const on = destId === it.id;
-                return (
-                  <button key={it.id} onClick={() => setDestId(it.id)} style={{ width: '100%', background: 'transparent', border: 'none', padding: '12px 22px', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, borderTop: i === 0 ? 'none' : `1px solid ${WBRAND.line}` }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 9, border: `1.5px solid ${on ? WBRAND.red : WBRAND.line2}`, background: on ? WBRAND.red : 'transparent', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                      {on && <div style={{ width: 6, height: 6, borderRadius: 3, background: WBRAND.onBrand }}/>}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{it.title}</span>
-                        {it.verified && <WPill tone="positive">{WIcon.check(WBRAND.positive)} {t('Verified')}</WPill>}
-                        {it.status && <WPill tone={BANK_STATUS[it.status].tone}>{it.status === 'active' && WIcon.check(WBRAND.positive)} {t(BANK_STATUS[it.status].en, BANK_STATUS[it.status].tr)}</WPill>}
-                      </div>
-                      <div style={{ fontFamily: it.sub.includes('0x') ? 'monospace' : WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>{it.sub}</div>
-                    </div>
-                    <WPill tone="neutral">{it.net}</WPill>
-                  </button>
-                );
-              })}
-            </div>
-          </WCard>
+          <DestinationCard kind={isFiat ? 'bank' : 'crypto'} mode="withdraw" ccy={ccy} selectedId={destId} onSelect={setDestId} navigate={navigate}/>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
@@ -310,18 +264,19 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
               {(isFiat ? [
                 { l: 'Send',              v: `${amt > 0 ? wfmt(amt, wdecimals(ccy)) : '—'} ${ccy}`, accent: true },
                 { l: 'Network / Rail',    v: t('Bank transfer · UAE') },
-                { l: 'Destination',       v: destination ? `${destination.title} · ${destination.sub.split(' · ').pop()}` : '—' },
+                { l: 'Destination',       v: destination ? `${destination.title} · ${destination.detail}` : '—' },
                 { l: 'Fee',               v: fee > 0 ? `${wfmt(fee, wdecimals(ccy))} ${ccy}` : t('No fee') },
                 { l: 'Receive',           v: `${wfmt(receive, wdecimals(ccy))} ${ccy}` },
                 { l: 'Approval',          v: needsApproval ? t('Waits for approval') : t('Not needed') },
                 { l: 'Estimated arrival', v: t('Usually same day') },
               ] : [
-                { l: 'Send',             v: `${amt > 0 ? wfmt(amt, wdecimals(asset.symbol)) : '—'} ${asset.symbol}`, accent: true },
-                { l: 'Network / Rail',   v: 'Ethereum · ERC-20' },
-                { l: 'Destination',      v: whitelist.find(w => w.id === destId)?.title ?? '—' },
-                { l: 'Network fee',      v: t('Covered by Kanzasset') },
-                { l: 'Receive',          v: `${wfmt(receive, wdecimals(asset.symbol))} ${asset.symbol}` },
-                { l: 'Estimated arrival', v: t('≈ 3 minutes') },
+                { l: 'Send',              v: `${amt > 0 ? wfmt(amt, wdecimals(ccy)) : '—'} ${ccy}`, accent: true },
+                { l: t('Network', 'Ağ'),  v: 'Ethereum · ERC-20' },
+                { l: 'Destination',       v: destination ? `${destination.title} · ${destination.detail}` : '—' },
+                { l: t('Network fee', 'Ağ ücreti'), v: t('Paid by Kanzasset', 'Kanzasset öder') },
+                { l: t('Withdrawal fee', 'Çekim ücreti'), v: vaFee == null ? t('As per the fee schedule', 'Ücret tarifesine göre') : `${wfmt(vaFee, wdecimals(ccy))} ${ccy}` },
+                { l: 'Receive',           v: `${wfmt(receive, wdecimals(ccy))} ${ccy}` },
+                { l: t('Estimated arrival', 'Tahmini varış'), v: t('Within one business day', 'Bir iş günü içinde') },
               ]).map((r, i, arr) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
                   <span style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, fontWeight: 500 }}>{t(r.l)}</span>
@@ -348,7 +303,12 @@ export function WebWithdraw({ navigate, initialAsset, onOpenTx }) {
             <div style={{ width: 18, height: 18, borderRadius: 9, background: WBRAND.red, color: WBRAND.onBrand, display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: WFONT, fontSize: 11, fontWeight: 800 }}>!</div>
             <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.ink, lineHeight: 1.5 }}>
               {kind === 'crypto'
-                ? <>{t("You'll be asked to approve this withdrawal with your hardware key.")} {t('Crypto withdrawals are irreversible — double-check the destination address.')}</>
+                ? <>
+                    {t('You confirm this withdrawal with a two-factor code. Crypto withdrawals cannot be reversed: check the destination address.', 'Bu para çekme işlemini iki aşamalı doğrulama koduyla onaylarsınız. Kripto çekimleri geri alınamaz: hedef adresi kontrol edin.')}
+                    <div style={{ marginTop: 6, color: WBRAND.muted }}>
+                      {t('Statuses: Pending (our checks) → Processing (sent on Ethereum) → Completed.', 'Durumlar: Beklemede (kontrollerimiz) → İşleniyor (Ethereum ağında gönderildi) → Tamamlandı.')}
+                    </div>
+                  </>
                 : <>
                     {t('You confirm this withdrawal with a two-factor code.')} {t('Usually same day. Larger transfers and transfers outside UAE banking hours may take longer.')}
                     <div style={{ marginTop: 6, color: WBRAND.muted }}>

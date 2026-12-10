@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { WBRAND, WFONT, WMONO, wfmt, getNumberStyle, setNumberStyle, getTheme, applyTheme } from '../lib/index.js';
 import { getAuthChannel, setAuthChannel } from '../lib/authChannel.js';
-import { getLang, setLang, t } from '../lib/i18n.js';
+import { getLang, setLang, t, tf } from '../lib/i18n.js';
 import { toast } from '../components/Toast.jsx';
 
 const LANG_EN = 'English';
@@ -9,9 +9,15 @@ const LANG_TR = 'Türkçe';
 const NUMFMT_US = '1,234.56  ·  US / UK';
 const NUMFMT_EU = '1.234,56  ·  Europe';
 import { WIcon } from '../components/icons.jsx';
-import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill, WCopyButton } from '../components/primitives.jsx';
+import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill } from '../components/primitives.jsx';
 import { useIsMobile } from '../lib/useResponsive.js';
-import { getBankAccounts, usableBankAccounts, BANK_STATUS, maskIban } from '../lib/zandMock.js';
+import { getBankAccounts, usableBankAccounts, DEST_STATUS } from '../lib/zandMock.js';
+import { getCryptoAddresses, getDeliveryAddresses, getDefaultDeliveryId, setDefaultDelivery, removeDeliveryAddress } from '../lib/destinations.js';
+import { FIAT_CONFIG, enabledFiat } from '../lib/fiatConfig.js';
+import {
+  BankRow, CryptoRow, pinIcon, AddBankAccountModal, RemoveBankAccountModal,
+  AddCryptoAddressModal, RemoveCryptoAddressModal, DeliveryAddressModal,
+} from '../components/destinations.jsx';
 
 function FormRow({ label, hint, children }) {
   const mobile = useIsMobile();
@@ -331,228 +337,142 @@ function ProfKYC() {
   );
 }
 
-function ProfDestinations({ navigate }) {
+// ─── Accounts & addresses ─────────────────────────────────────
+// One place for bank accounts, crypto withdrawal addresses and delivery
+// addresses. The flows (Deposit, Withdraw, Physical delivery) link here.
+function ProfDestinations({ navigate, initialTab }) {
   const mobile = useIsMobile();
-  const [tab, setTab] = useState('crypto');
-  const [addOpen, setAddOpen] = useState(false);
+  const [tab, setTab] = useState(['bank', 'crypto', 'delivery'].includes(initialTab) ? initialTab : 'bank');
+  const [modal, setModal] = useState(null);   // { type, item }
+  const close = () => setModal(null);
 
-  const cryptoAddrs = [
-    { l: 'Cold wallet · USDT', ch: 'Ethereum · ERC-20', a: '0xC4e1A3...8fB9hPq', added: 'Mar 20, 2026', verified: true  },
-    { l: 'Cold wallet · USDC', ch: 'Ethereum · ERC-20', a: '0xA1b2C3...4D5e6F7', added: 'Mar 22, 2026', verified: true  },
-    { l: 'Ledger · USDT',      ch: 'Ethereum · ERC-20', a: '0x88aF12...e8WzX2k', added: 'Apr 11, 2026', verified: true  },
-    { l: 'Hot wallet · USDT',  ch: 'Ethereum · ERC-20', a: '0xDeF456...789aBcD', added: 'May 13, 2026', verified: false },
-  ];
-  const banks = getBankAccounts().filter(b => b.status !== 'removed');
+  const banks = getBankAccounts();
   const usableBanks = usableBankAccounts();
-  const [shipDef, setShipDef] = useState(0);
-  const shipAddrs = [
-    { label: 'Home',     city: 'Dubai',    line: 'Marina Plaza, Tower 1, Apt 2208',   country: 'UAE'     },
-    { label: 'Office',   city: 'Dubai',    line: 'JLT Cluster Y, Floor 38'   ,        country: 'UAE'     },
-    { label: 'Istanbul', city: 'Istanbul', line: 'Levent Mah. Büyükdere Cad. No:185', country: 'Türkiye' },
-  ];
+  const cryptos = getCryptoAddresses();
+  const delivery = getDeliveryAddresses();
+  const defId = getDefaultDeliveryId();
 
   const tabs = [
-    { id: 'crypto',   label: t('Crypto addresses'), count: cryptoAddrs.length },
-    { id: 'bank',     label: t('Bank accounts'),    count: banks.length       },
-    { id: 'shipping', label: t('Shipping'),         count: shipAddrs.length   },
+    { id: 'bank',     label: t('Bank accounts', 'Banka hesapları'),          count: banks.filter(b => b.status !== 'removed').length },
+    { id: 'crypto',   label: t('Crypto addresses', 'Kripto adresleri'),      count: cryptos.filter(c => c.status !== 'removed').length },
+    { id: 'delivery', label: t('Delivery addresses', 'Teslimat adresleri'),  count: delivery.length },
   ];
+
+  const bankSteps = [
+    { k: 'submitted',    d: t('You add the account and confirm with a code.') },
+    { k: 'under_review', d: t('We check the account is in your name.') },
+    { k: 'cooling_off',  d: t('Approved, then a waiting period before first use.', 'Onaylanır, ardından ilk kullanımdan önce bir bekleme süresi uygulanır.') },
+    { k: 'active',       d: t('Use it for deposits and withdrawals.') },
+  ];
+
+  const footer = {
+    bank:     <WPrimary icon={WIcon.plus(WBRAND.onBrand)} onClick={() => setModal({ type: 'bank' })}>{t('Add bank account')}</WPrimary>,
+    crypto:   <WPrimary icon={WIcon.plus(WBRAND.onBrand)} onClick={() => setModal({ type: 'crypto' })}>{t('Add crypto address')}</WPrimary>,
+    delivery: <WPrimary icon={WIcon.plus(WBRAND.onBrand)} onClick={() => setModal({ type: 'delivery' })}>{t('Add delivery address', 'Teslimat adresi ekle')}</WPrimary>,
+  }[tab];
+
+  const box = { padding: '14px 16px', background: WBRAND.surface2, border: `1px solid ${WBRAND.line}`, borderRadius: 12, minWidth: 0 };
 
   return (
     <SectionCard
-      title={t('Whitelisted destinations')}
-      sub={t('Pre-approved crypto addresses, bank accounts and shipping addresses. Withdrawals and physical delivery can only be sent to verified destinations.')}
-      footer={tab === 'bank'
-        ? <WPrimary onClick={() => navigate && navigate('bank-accounts')}>{t('Manage bank accounts')}</WPrimary>
-        : <WPrimary onClick={() => setAddOpen(true)}>{WIcon.plus(WBRAND.onBrand)} {tab === 'crypto' ? t('Add new address') : t('Add shipping address')}</WPrimary>}
+      title={t('Accounts & addresses', 'Hesaplar ve adresler')}
+      sub={t('Your bank accounts, crypto withdrawal addresses and delivery addresses in one place.', 'Banka hesaplarınız, kripto çekim adresleriniz ve teslimat adresleriniz tek yerde.')}
+      footer={footer}
     >
-      <div style={{ padding: '0 22px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', gap: 4, overflowX: mobile ? 'auto' : 'visible', WebkitOverflowScrolling: 'touch' }}>
-        {tabs.map(t => {
-          const on = t.id === tab;
+      <div role="tablist" style={{ padding: '0 22px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', gap: 4, overflowX: mobile ? 'auto' : 'visible', WebkitOverflowScrolling: 'touch' }}>
+        {tabs.map(tb => {
+          const on = tb.id === tab;
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{ padding: '12px 14px 14px', border: 'none', background: 'transparent', cursor: 'pointer', position: 'relative', fontFamily: WFONT, fontSize: 13, fontWeight: on ? 700 : 500, color: on ? WBRAND.ink : WBRAND.muted, letterSpacing: '-0.005em', display: 'flex', alignItems: 'center', gap: 8, marginBottom: -1, flexShrink: 0, whiteSpace: 'nowrap' }}>
-              <span>{t.label}</span>
-              <span style={{ fontFamily: WFONT, fontSize: 10, fontWeight: 700, background: on ? WBRAND.panel : WBRAND.surface, color: on ? '#fff' : WBRAND.muted, padding: '2px 7px', borderRadius: 10, fontVariantNumeric: 'tabular-nums' }}>{t.count}</span>
+            <button key={tb.id} role="tab" aria-selected={on} onClick={() => setTab(tb.id)} style={{ padding: '12px 14px 14px', border: 'none', background: 'transparent', cursor: 'pointer', position: 'relative', fontFamily: WFONT, fontSize: 13, fontWeight: on ? 700 : 500, color: on ? WBRAND.ink : WBRAND.muted, letterSpacing: '-0.005em', display: 'flex', alignItems: 'center', gap: 8, marginBottom: -1, flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span>{tb.label}</span>
+              <span style={{ fontFamily: WFONT, fontSize: 10, fontWeight: 700, background: on ? WBRAND.panel : WBRAND.surface, color: on ? '#fff' : WBRAND.muted, padding: '2px 7px', borderRadius: 10, fontVariantNumeric: 'tabular-nums' }}>{tb.count}</span>
               {on && <span style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: 2, background: WBRAND.red }}/>}
             </button>
           );
         })}
       </div>
 
-      <div style={{ padding: '4px 22px 18px' }}>
-        {tab === 'crypto' && cryptoAddrs.map((r, i, arr) => (
-          <div key={i} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 14, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{WIcon.shield(WBRAND.ink)}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
-                  <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{r.l}</span>
-                  {!r.verified && <WPill tone="warn">{t('24h review · 8h left')}</WPill>}
-                  {r.verified && <WPill tone="positive">{WIcon.check(WBRAND.positive)} {t('Verified')}</WPill>}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3, flexWrap: 'wrap', rowGap: 2 }}>
-                  <WMonoNum size={11} color={WBRAND.muted}>{r.a}</WMonoNum>
-                  <span style={{ width: 1, height: 10, background: WBRAND.line }}/>
-                  <span style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted }}>{r.ch} · {t('added')} {r.added}</span>
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, justifyContent: mobile ? 'flex-end' : 'flex-start' }}>
-              <WCopyButton text={r.a}/>
-              <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red, padding: '6px 4px' }}>{t('Remove')}</button>
-            </div>
-          </div>
-        ))}
-
+      <div style={{ padding: mobile ? '0 16px 16px' : '0 22px 18px' }}>
         {tab === 'bank' && (
-          <div style={{ padding: '16px 0 4px' }}>
-            <div style={{ fontFamily: WFONT, fontSize: 12.5, color: WBRAND.ink, lineHeight: 1.55 }}>
-              {t('Your bank accounts for fiat deposits and withdrawals are managed in one place: My bank accounts.')}
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              <WPill tone="positive">{usableBanks.length} {t('active')}</WPill>
-              {banks.length - usableBanks.length > 0 && <WPill tone="warn">{banks.length - usableBanks.length} {t('other')}</WPill>}
-            </div>
-            {usableBanks.map((b, i, arr) => (
-              <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}`, marginTop: i === 0 ? 8 : 0 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', fontFamily: WFONT, fontWeight: 800, fontSize: 10, color: WBRAND.ink, flexShrink: 0 }}>{b.currency}</div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink }}>{b.bank}</div>
-                  <WMonoNum size={11} color={WBRAND.muted}>{maskIban(b.iban)}</WMonoNum>
-                </div>
-                <WPill tone={BANK_STATUS[b.status].tone}>{t(BANK_STATUS[b.status].en, BANK_STATUS[b.status].tr)}</WPill>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === 'shipping' && shipAddrs.map((a, i, arr) => (
-          <div key={i} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 14, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11z" stroke={WBRAND.ink} strokeWidth="1.7" strokeLinejoin="round"/><circle cx="12" cy="10" r="2.2" stroke={WBRAND.ink} strokeWidth="1.7"/></svg>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
-                  <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{a.label} · {a.city}</span>
-                  {shipDef === i && <WPill tone="accent">{t('Default shipping')}</WPill>}
-                  <WPill tone="positive">{WIcon.check(WBRAND.positive)} {t('Verified')}</WPill>
-                </div>
-                <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 3 }}>{a.line}, {a.country}</div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, justifyContent: mobile ? 'flex-end' : 'flex-start' }}>
-              {shipDef !== i && <WSecondary size="sm" onClick={() => { setShipDef(i); toast(`${a.label} · ${a.city} ${t('set as default shipping address')}`, { title: t('Default updated') }); }}>{t('Make default')}</WSecondary>}
-              <WSecondary size="sm">{t('Edit')}</WSecondary>
-              <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red, padding: '6px 4px' }}>{t('Remove')}</button>
-            </div>
-          </div>
-        ))}
-      </div>
-      {addOpen && <AddDestinationModal tab={tab} onClose={() => setAddOpen(false)}/>}
-    </SectionCard>
-  );
-}
-
-// ─── Add destination modal (crypto address / bank / shipping) ─
-export function AddDestinationModal({ tab, onClose }) {
-  const [submitted, setSubmitted] = useState(false);
-
-  const cfg = {
-    crypto: {
-      title: t('Add crypto address'),
-      sub: t('New addresses require a 24-hour security hold before first withdrawal.'),
-      review: t('24-hour security review'),
-      fields: [
-        { id: 'label',   label: t('Label'),          placeholder: t('e.g. Cold wallet · USDT') },
-        { id: 'network', label: t('Network'),        value: 'Ethereum · ERC-20', select: ['Ethereum · ERC-20'] },
-        { id: 'address', label: t('Wallet address'), placeholder: '0x…', mono: true },
-      ],
-    },
-    shipping: {
-      title: t('Add shipping address'),
-      sub: t('We ship to UAE, Türkiye, Saudi Arabia and Kuwait.'),
-      review: t('Verified instantly'),
-      fields: [
-        { id: 'label',   label: t('Label'),          placeholder: t('e.g. Home, Office') },
-        { id: 'line',    label: t('Street address'), placeholder: t('Building, street, apt') },
-        { id: 'city',    label: t('City'),           placeholder: 'Dubai' },
-        { id: 'country', label: t('Country'),        value: 'United Arab Emirates', select: ['United Arab Emirates', 'Türkiye', 'Saudi Arabia', 'Kuwait'] },
-      ],
-    },
-  }[tab];
-
-  return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(10,10,10,0.45)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} className="kz-pop" style={{ width: 440, maxWidth: '100%', boxSizing: 'border-box', background: WBRAND.white, borderRadius: 16, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
-        {submitted ? (
           <>
-            <div style={{ padding: '36px 28px 8px', textAlign: 'center' }}>
-              <div style={{ width: 64, height: 64, borderRadius: 32, margin: '0 auto', background: tab === 'shipping' ? 'rgba(15,122,71,0.10)' : 'rgba(183,121,31,0.12)', display: 'grid', placeItems: 'center' }}>
-                {tab === 'shipping'
-                  ? <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke={WBRAND.positive} strokeWidth="1.8"/><path d="M7.5 12.5l3 3 6-6.5" stroke={WBRAND.positive} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  : WIcon.shield(WBRAND.warn)}
-              </div>
-              <h2 style={{ margin: '20px 0 0', fontFamily: WFONT, fontSize: 20, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.02em' }}>
-                {tab === 'shipping' ? t('Address added') : t('Submitted for review')}
-              </h2>
-              <div style={{ fontFamily: WFONT, fontSize: 13, color: WBRAND.muted, marginTop: 8, lineHeight: 1.55, padding: '0 12px' }}>
-                {tab === 'shipping'
-                  ? t('Your new shipping address is ready to use for physical delivery.')
-                  : `${t('For your security, this destination will be available for use after a')} ${cfg.review.toLowerCase()}. ${t("We'll notify you once it clears.")}`}
-              </div>
+            <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, lineHeight: 1.5, paddingTop: 14 }}>
+              {t('Fiat deposits and withdrawals move only between your Kanzasset deposit account and these accounts.')}
             </div>
-            <div style={{ padding: '22px 24px 22px' }}>
-              <WPrimary size="lg" onClick={onClose} style={{ width: '100%', justifyContent: 'center' }}>{t('Done')}</WPrimary>
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ padding: '20px 24px 16px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
-              <div>
-                <h2 style={{ margin: 0, fontFamily: WFONT, fontSize: 18, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.02em' }}>{cfg.title}</h2>
-                <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 5, lineHeight: 1.5 }}>{cfg.sub}</div>
-              </div>
-              <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: 8, border: 'none', flexShrink: 0, background: WBRAND.surface, cursor: 'pointer', color: WBRAND.ink, display: 'grid', placeItems: 'center' }}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-              </button>
-            </div>
-
-            <div style={{ padding: '18px 24px 4px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {cfg.fields.map(f => (
-                <div key={f.id}>
-                  <div style={{ fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.ink, marginBottom: 7, letterSpacing: '-0.005em' }}>{f.label}</div>
-                  {f.select ? (
-                    <SelectField value={f.value} options={f.select} onChange={() => {}}/>
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', height: 44, padding: '0 14px', borderRadius: 10, border: `1px solid ${WBRAND.line2}`, background: WBRAND.white }}>
-                      <input placeholder={f.placeholder} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: f.mono ? WMONO : WFONT, fontSize: 13, color: WBRAND.ink, fontWeight: 500 }}/>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {tab !== 'shipping' && (
-              <div style={{ padding: '14px 24px 0' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', background: WBRAND.surface, borderRadius: 10 }}>
-                  {WIcon.shield(WBRAND.ink)}
-                  <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.ink, lineHeight: 1.5 }}>
-                    {t('New')} {t('addresses')} {t('are held for')} <strong>{t('24 hours')}</strong> {t('before the first withdrawal as a security measure.')}
-                  </div>
-                </div>
+            {banks.length === 0
+              ? <div style={{ padding: '32px 0', textAlign: 'center', fontFamily: WFONT, fontSize: 13, color: WBRAND.muted }}>{t('No bank accounts yet.')}</div>
+              : banks.map((a, i, arr) => <BankRow key={a.id} a={a} last={i === arr.length - 1} onRemove={(x) => setModal({ type: 'bank-remove', item: x })} onReplace={(x) => setModal({ type: 'bank', item: x })}/>)}
+            {usableBanks.length === 0 && (
+              <div style={{ marginBottom: 14, padding: '12px 14px', background: WBRAND.redSoft, borderRadius: 10, fontFamily: WFONT, fontSize: 12, color: WBRAND.ink, lineHeight: 1.5 }}>
+                {t('You need at least one active bank account to deposit or withdraw fiat.')}
               </div>
             )}
-
-            <div style={{ padding: '18px 24px 22px', display: 'flex', gap: 8 }}>
-              <WSecondary size="lg" onClick={onClose} style={{ flex: 1, justifyContent: 'center', height: 52 }}>{t('Cancel')}</WSecondary>
-              <WPrimary size="lg" onClick={() => { setSubmitted(true); toast(tab === 'shipping' ? t('Shipping address added') : `${t('Address')} ${t('submitted for review')}`, { title: tab === 'shipping' ? t('Address added') : t('Submitted') }); }} style={{ flex: 1, justifyContent: 'center' }}>
-                {tab === 'shipping' ? t('Add address') : t('Add & verify')}
-              </WPrimary>
+            <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12, marginTop: 6 }}>
+              <div style={box}>
+                <WEyebrow>{t('How approval works')}</WEyebrow>
+                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {bankSteps.map((s, i) => (
+                    <div key={s.k} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <div style={{ width: 22, height: 22, borderRadius: 11, background: WBRAND.white, border: `1px solid ${WBRAND.line}`, display: 'grid', placeItems: 'center', fontFamily: WFONT, fontSize: 11, fontWeight: 800, color: WBRAND.ink, flexShrink: 0 }}>{i + 1}</div>
+                      <div>
+                        <div style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 700, color: WBRAND.ink }}>{t(DEST_STATUS[s.k].en, DEST_STATUS[s.k].tr)}</div>
+                        <div style={{ fontFamily: WFONT, fontSize: 11.5, color: WBRAND.muted, marginTop: 2, lineHeight: 1.45 }}>{s.d}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={box}>
+                <WEyebrow>{t('Rules')}</WEyebrow>
+                <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontFamily: WFONT, fontSize: 12, color: WBRAND.ink, lineHeight: 1.6 }}>
+                  <li>{t('Only UAE bank accounts (IBAN starting with AE) in your own name.')}</li>
+                  <li>{t('Payments from an account that is not on this list are returned to the sender by the bank.')}</li>
+                  <li>{t('Withdrawals go only to an active account in the same currency.')}</li>
+                  <li>{t('We review each account every 180 days. You can keep using it during the review.')}</li>
+                </ul>
+                <div style={{ marginTop: 14 }}>
+                  <WSecondary size="sm" onClick={() => navigate && navigate('deposit', enabledFiat()[0])}>{t('Go to deposit')}</WSecondary>
+                </div>
+              </div>
             </div>
           </>
         )}
+
+        {tab === 'crypto' && (
+          <>
+            <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, lineHeight: 1.5, paddingTop: 14 }}>
+              {tf('Crypto withdrawals go only to these addresses. New addresses can be used {h} hours after they are added.', { h: FIAT_CONFIG.crypto_address_cooling_off_hours }, 'Kripto çekimleri yalnızca bu adreslere yapılır. Yeni adresler eklendikten {h} saat sonra kullanılabilir.')}
+            </div>
+            {cryptos.map((a, i, arr) => <CryptoRow key={a.id} a={a} last={i === arr.length - 1} onRemove={(x) => setModal({ type: 'crypto-remove', item: x })}/>)}
+          </>
+        )}
+
+        {tab === 'delivery' && delivery.map((a, i, arr) => (
+          <div key={a.id} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 14, padding: '16px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{pinIcon()}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
+                  <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{t(a.label)} · {t(a.city)}</span>
+                  {defId === a.id && <WPill tone="accent">{t('Default', 'Varsayılan')}</WPill>}
+                </div>
+                <div style={{ fontFamily: WFONT, fontSize: 11.5, color: WBRAND.muted, marginTop: 4 }}>{a.line}, {t(a.country)}</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, justifyContent: mobile ? 'flex-end' : 'flex-start' }}>
+              {defId !== a.id && <WSecondary size="sm" onClick={() => { setDefaultDelivery(a.id); toast(`${t(a.label)} · ${t(a.city)}`, { title: t('Default delivery address updated', 'Varsayılan teslimat adresi güncellendi') }); }}>{t('Make default')}</WSecondary>}
+              <WSecondary size="sm" onClick={() => setModal({ type: 'delivery', item: a })}>{t('Edit')}</WSecondary>
+              {delivery.length > 1 && <button onClick={() => { removeDeliveryAddress(a.id); toast(`${t(a.label)} · ${t(a.city)}`, { title: t('Delivery address removed', 'Teslimat adresi kaldırıldı') }); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red, padding: '6px 4px' }}>{t('Remove')}</button>}
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
+
+      {modal?.type === 'bank'          && <AddBankAccountModal replacing={modal.item} onClose={close}/>}
+      {modal?.type === 'bank-remove'   && <RemoveBankAccountModal account={modal.item} onClose={close}/>}
+      {modal?.type === 'crypto'        && <AddCryptoAddressModal onClose={close}/>}
+      {modal?.type === 'crypto-remove' && <RemoveCryptoAddressModal address={modal.item} onClose={close}/>}
+      {modal?.type === 'delivery'      && <DeliveryAddressModal editing={modal.item} onClose={close}/>}
+    </SectionCard>
   );
 }
 
@@ -650,7 +570,7 @@ function ProfHelp({ navigate }) {
   );
 }
 
-export function WebProfile({ navigate, onLogout, initialSection = 'account' }) {
+export function WebProfile({ navigate, onLogout, initialSection = 'account', initialTab }) {
   const mobile = useIsMobile();
   const [section, setSection] = useState(initialSection);
   useEffect(() => { setSection(initialSection); }, [initialSection]);
@@ -659,7 +579,7 @@ export function WebProfile({ navigate, onLogout, initialSection = 'account' }) {
     { id: 'account',      label: t('Account'),                  icon: 'M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zM3 22c0-5 4-9 9-9s9 4 9 9' },
     { id: 'security',     label: t('Security'),                 icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z' },
     { id: 'kyc',          label: t('Identity & KYC'),           icon: 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM8 11a2 2 0 100-4 2 2 0 000 4zm-3 5c1-2 2-3 3-3s2 1 3 3M13 9h5M13 13h5M13 17h3' },
-    { id: 'destinations', label: t('Whitelisted destinations'), icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4' },
+    { id: 'destinations', label: t('Accounts & addresses', 'Hesaplar ve adresler'), icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4' },
     { id: 'prefs',        label: t('Preferences'),              icon: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z' },
     { id: 'help',         label: t('Help & legal'),             icon: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 17v.01M12 14a2 2 0 011-2 2 2 0 10-2-3' },
     { id: 'close',        label: t('Close account'),            icon: 'M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m2 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z' },
@@ -716,7 +636,7 @@ export function WebProfile({ navigate, onLogout, initialSection = 'account' }) {
           {section === 'account'      && <ProfAccount navigate={navigate}/>}
           {section === 'security'     && <ProfSecurity/>}
           {section === 'kyc'          && <ProfKYC/>}
-          {section === 'destinations' && <ProfDestinations navigate={navigate}/>}
+          {section === 'destinations' && <ProfDestinations navigate={navigate} initialTab={initialTab}/>}
           {section === 'prefs'        && <ProfPrefs/>}
           {section === 'help'         && <ProfHelp navigate={navigate}/>}
           {section === 'close'        && <ProfCloseAccount onLogout={onLogout}/>}
