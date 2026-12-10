@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { WBRAND, WFONT, WMONO, wfmt, wdecimals, WBALANCES, WMETA } from '../lib/index.js';
 import { WIcon } from '../components/icons.jsx';
 import { WCoinDot } from '../components/coinicons.jsx';
-import { WCard, WSecondary, WEyebrow, WMonoNum, WPill, WCopyButton } from '../components/primitives.jsx';
+import { WCard, WPrimary, WSecondary, WEyebrow, WMonoNum, WPill, WCopyButton } from '../components/primitives.jsx';
 import { WebQR, TxHistoryCard } from '../components/shared.jsx';
-import { t } from '../lib/i18n.js';
+import { t, tf } from '../lib/i18n.js';
 import { useIsMobile, useElementWidth } from '../lib/useResponsive.js';
+import { enabledFiat, showSwift, ZAND_BANK_NAME, ZAND_SWIFT_BIC } from '../lib/fiatConfig.js';
+import { getFiatRail, depositState, getVirtualAccount, usableBankAccounts, formatIban, maskIban, BANK_STATUS, clientLegalName } from '../lib/zandMock.js';
+import { FiatDemoSwitch } from '../components/FiatDemoSwitch.jsx';
+import { LegacyFiatDeposit } from './DepositLegacy.jsx';
 
 export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
   const mobile = useIsMobile();
@@ -14,20 +18,13 @@ export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
   const paneW = twoCol ? Math.max(0, gw - 580) : gw;
   const dense = paneW > 0 && paneW < 380;
   const cryptoAssets = ['AGOLD', 'USDT', 'USDC'].map(s => ({ symbol: s, name: WMETA[s].name }));
-  const fiatAssets   = ['AED', 'USD', 'EUR', 'GBP'].map(s => ({ symbol: s, name: WMETA[s].name }));
+  const fiatAssets   = enabledFiat().map(s => ({ symbol: s, name: WMETA[s].name }));
   const initialKind  = initialAsset && WMETA[initialAsset]?.kind === 'fiat' ? 'fiat' : 'crypto';
 
   const [kind, setKind] = useState(initialKind);
   const [cryptoAsset, setCryptoAsset] = useState(cryptoAssets.find(a => a.symbol === initialAsset) ?? cryptoAssets[0]);
   const [fiatAsset, setFiatAsset] = useState(fiatAssets.find(a => a.symbol === initialAsset) ?? fiatAssets[0]);
 
-  const bankFor = {
-    AED: { bank: 'Emirates NBD',    iban: 'AE07 0331 2345 6789 0001 198',  swift: 'EBILAEAD', ref: 'AGOLD-7421-AED' },
-    USD: { bank: 'JP Morgan Chase', iban: 'ACH 021000021 · 802135 2249',   swift: 'CHASUS33', ref: 'AGOLD-7421-USD' },
-    EUR: { bank: 'Garanti BBVA',    iban: 'TR33 0006 2000 4290 0000 0001', swift: 'TGBATRIS', ref: 'AGOLD-7421-EUR' },
-    GBP: { bank: 'Lloyds Bank',     iban: 'GB29 LOYD 3092 1031 9876 54',   swift: 'LOYDGB2L', ref: 'AGOLD-7421-GBP' },
-  };
-  const bank = bankFor[fiatAsset.symbol];
   const depositAddress = '0x7A4f3B9c2De04A8FbE9eC1A2eE9c2A1d3b7E5C09';
 
   return (
@@ -39,7 +36,7 @@ export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, padding: 4, background: WBRAND.white, border: `1px solid ${WBRAND.line}`, borderRadius: 12 }}>
             {[
               { id: 'crypto', label: t('Crypto'), sub: t('USDT / USDC · Ethereum') },
-              { id: 'fiat',   label: t('Fiat'),   sub: t('Bank wire · 1–2 days') },
+              { id: 'fiat',   label: t('Fiat'),   sub: `${t('Bank transfer')} · ${enabledFiat().join(' / ')}` },
             ].map(tab => {
               const on = kind === tab.id;
               return (
@@ -125,40 +122,10 @@ export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
             </>
           ) : (
             <>
-              <WCard padding={0}>
-                <div style={{ padding: '16px 22px 14px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: WFONT, fontSize: 15, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.015em' }}>{fiatAsset.name} · {t('bank transfer details')}</div>
-                    <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 2 }}>{t('Send from any account registered under')} <strong>Ahmet Yılmaz</strong></div>
-                  </div>
-                  <WSecondary size="sm" icon={WIcon.download(WBRAND.ink)} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{t('Download PDF')}</WSecondary>
-                </div>
-                <div style={{ padding: '4px 22px 8px' }}>
-                  {[
-                    { l: t('Beneficiary name'),    v: 'Kanzasset DMCC' },
-                    { l: t('Beneficiary address'), v: 'Almas Tower, JLT, Dubai, UAE' },
-                    { l: t('Bank'),                v: bank.bank },
-                    { l: fiatAsset.symbol === 'USD' ? t('Routing / Account') : t('IBAN'), v: bank.iban, mono: true },
-                    { l: t('SWIFT / BIC'),         v: bank.swift, mono: true },
-                    { l: t('Reference (MUST include)'), v: bank.ref, mono: true, accent: true },
-                  ].map((r, i, arr) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{r.l}</div>
-                        <div style={{ fontFamily: r.mono ? WMONO : WFONT, fontSize: 14, fontWeight: 700, color: r.accent ? WBRAND.red : WBRAND.ink, marginTop: 4, letterSpacing: r.mono ? 0 : '-0.005em', wordBreak: 'break-all' }}>{r.v}</div>
-                      </div>
-                      <WCopyButton text={r.v}/>
-                    </div>
-                  ))}
-                </div>
-              </WCard>
-
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px', background: WBRAND.redSoft, borderRadius: 10 }}>
-                <div style={{ width: 20, height: 20, borderRadius: 10, background: WBRAND.red, color: WBRAND.onBrand, display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: WFONT, fontSize: 12, fontWeight: 800 }}>!</div>
-                <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.ink, lineHeight: 1.5 }}>
-                  {t('You must include the reference code')} <strong>{bank.ref}</strong> {t('exactly in your bank transfer, and send only from an account registered under your verified legal name. Funds typically arrive in')} <strong>{t('1–2 business days')}</strong>.
-                </div>
-              </div>
+              {getFiatRail() === 'legacy_reference'
+                ? <LegacyFiatDeposit currency={fiatAsset.symbol}/>
+                : <ZandFiatDeposit currency={fiatAsset.symbol} navigate={navigate}/>}
+              <FiatDemoSwitch/>
             </>
           )}
         </div>
@@ -168,5 +135,122 @@ export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// ─── Fiat deposit: the client's own virtual account (Zand VA) ─
+function StateCard({ icon, title, body, action }) {
+  return (
+    <WCard padding={0}>
+      <div style={{ padding: '28px 24px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
+        <div style={{ width: 44, height: 44, borderRadius: 12, background: WBRAND.surface, display: 'grid', placeItems: 'center' }}>{icon}</div>
+        <div style={{ fontFamily: WFONT, fontSize: 16, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.015em' }}>{title}</div>
+        {body && <div style={{ fontFamily: WFONT, fontSize: 13, color: WBRAND.muted, lineHeight: 1.55 }}>{body}</div>}
+        {action}
+      </div>
+    </WCard>
+  );
+}
+
+function ZandFiatDeposit({ currency, navigate }) {
+  const state = depositState(currency);
+  const va = getVirtualAccount(currency);
+  const approved = usableBankAccounts(currency);
+
+  if (state === 'single_name') {
+    return <StateCard
+      icon={WIcon.shield(WBRAND.ink)}
+      title={t('We cannot open your deposit account yet')}
+      body={t('Your deposit account needs your full legal name with at least two words. Please contact support so we can help.')}
+      action={<WPrimary onClick={() => navigate('support')}>{t('Contact support')}</WPrimary>}
+    />;
+  }
+  if (state === 'no_va') {
+    return <StateCard
+      icon={WIcon.shield(WBRAND.ink)}
+      title={t('Your deposit account is being prepared')}
+      body={t('We will let you know when your account details are ready.')}
+    />;
+  }
+  if (state === 'blocked') {
+    return <StateCard
+      icon={WIcon.shield(WBRAND.ink)}
+      title={t('Deposits are unavailable. Contact support.')}
+      action={<WPrimary onClick={() => navigate('support')}>{t('Contact support')}</WPrimary>}
+    />;
+  }
+  if (state === 'no_bank') {
+    return <StateCard
+      icon={WIcon.plus(WBRAND.ink)}
+      title={t('Add a bank account to start depositing')}
+      body={t('You can deposit only from a UAE bank account in your own name that we have approved.')}
+      action={<WPrimary icon={WIcon.plus(WBRAND.onBrand)} onClick={() => navigate('bank-accounts')}>{t('Add a bank account')}</WPrimary>}
+    />;
+  }
+
+  const rows = [
+    { l: t('Account name'), v: va.accountName },
+    { l: t('IBAN'),         v: formatIban(va.iban), copy: va.iban, mono: true },
+    { l: t('Bank'),         v: ZAND_BANK_NAME },
+    ...(showSwift() ? [{ l: t('SWIFT / BIC'), v: ZAND_SWIFT_BIC, mono: true }] : []),
+    { l: t('Currency'),     v: currency, mono: true },
+  ];
+
+  return (
+    <>
+      <WCard padding={0}>
+        <div style={{ padding: '16px 22px 14px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: WFONT, fontSize: 15, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.015em' }}>{tf('Your {ccy} deposit account', { ccy: currency })}</div>
+            <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 2 }}>{t('An account in your name, only for your deposits.')}</div>
+          </div>
+          <WPill tone="neutral" style={{ flexShrink: 0 }}>{currency}</WPill>
+        </div>
+        <div style={{ padding: '4px 22px 8px' }}>
+          {rows.map((r, i, arr) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{r.l}</div>
+                <div style={{ fontFamily: r.mono ? WMONO : WFONT, fontSize: 14, fontWeight: 700, color: WBRAND.ink, marginTop: 4, letterSpacing: r.mono ? 0 : '-0.005em', wordBreak: 'break-all' }}>{r.v}</div>
+              </div>
+              <WCopyButton text={r.copy ?? r.v}/>
+            </div>
+          ))}
+        </div>
+      </WCard>
+
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px', background: WBRAND.redSoft, borderRadius: 10 }}>
+        <div style={{ width: 20, height: 20, borderRadius: 10, background: WBRAND.red, color: WBRAND.onBrand, display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: WFONT, fontSize: 12, fontWeight: 800 }}>!</div>
+        <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.ink, lineHeight: 1.55 }}>
+          <strong>{t('Send only from your approved bank account in your own name. Payments from any other account are returned to the sender by the bank.')}</strong>
+          <div style={{ marginTop: 6 }}>{tf('Send {ccy} only. This account accepts {ccy} transfers.', { ccy: currency })}</div>
+        </div>
+      </div>
+
+      <WCard padding={0}>
+        <div style={{ padding: '14px 22px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 800, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{tf('Your approved {ccy} accounts', { ccy: currency })}</div>
+            <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>{t('Send from one of these accounts')}</div>
+          </div>
+          <WSecondary size="sm" onClick={() => navigate('bank-accounts')} style={{ flexShrink: 0 }}>{t('Manage')}</WSecondary>
+        </div>
+        <div style={{ padding: '4px 22px 8px' }}>
+          {approved.map((a, i, arr) => (
+            <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink }}>{a.bank}</div>
+                <div style={{ fontFamily: WMONO, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>{maskIban(a.iban)} · {clientLegalName()}</div>
+              </div>
+              <WPill tone={BANK_STATUS[a.status].tone}>{t(BANK_STATUS[a.status].en, BANK_STATUS[a.status].tr)}</WPill>
+            </div>
+          ))}
+        </div>
+      </WCard>
+
+      <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, lineHeight: 1.55, padding: '0 4px' }}>
+        {t('We credit your balance after the bank confirms the payment and our checks are complete. We notify you on the same business day.')}
+      </div>
+    </>
   );
 }

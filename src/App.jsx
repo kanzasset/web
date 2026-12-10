@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { WBRAND, subscribeNumberStyle, subscribeTheme } from './lib/index.js';
 import { useIsMobile } from './lib/useResponsive.js';
 import { subscribeLang } from './lib/i18n.js';
+import { subscribeFiat } from './lib/zandMock.js';
 import { WSidebar } from './layout/Sidebar.jsx';
 import { WNotificationsDrawer } from './layout/NotificationsDrawer.jsx';
 import { WLogotype } from './components/coinicons.jsx';
@@ -13,20 +14,22 @@ import { WebRedeem, WebPhysicalRedeem } from './screens/Redeem.jsx';
 import { WebTrade } from './screens/Trade.jsx';
 import { WebDeposit } from './screens/Deposit.jsx';
 import { WebWithdraw } from './screens/Withdraw.jsx';
+import { WebBankAccounts } from './screens/BankAccounts.jsx';
 import { WebActivity } from './screens/Activity.jsx';
 import { WebSupport } from './screens/Support.jsx';
 import { WebProfile } from './screens/Profile.jsx';
 import { WTxDetailModal } from './components/TxDetailModal.jsx';
 
-function Screen({ active, navigate, onLogout, onOpenTx, profileSection, profileKey, supportTx, supportKey, tradeSide, tradeKey, dashboardKey }) {
+function Screen({ active, navigate, onLogout, onOpenTx, profileSection, profileKey, supportTx, supportKey, tradeSide, tradeKey, dashboardKey, fundsAsset, fundsKey }) {
   switch (active) {
     case 'dashboard': return <WebPortfolio key={dashboardKey} navigate={navigate} onOpenTx={onOpenTx} />;
     case 'wallet':    return <WebWallet    navigate={navigate} />;
     case 'trade':     return <WebTrade     key={tradeKey} navigate={navigate} onOpenTx={onOpenTx} initialSide={tradeSide} />;
     case 'physical':  return <WebPhysicalRedeem navigate={navigate} onOpenTx={onOpenTx} />;
     case 'redeem':    return <WebRedeem    navigate={navigate} onOpenTx={onOpenTx} />;
-    case 'deposit':   return <WebDeposit   navigate={navigate} onOpenTx={onOpenTx} />;
-    case 'withdraw':  return <WebWithdraw  navigate={navigate} onOpenTx={onOpenTx} />;
+    case 'deposit':   return <WebDeposit   key={fundsKey} navigate={navigate} onOpenTx={onOpenTx} initialAsset={fundsAsset} />;
+    case 'withdraw':  return <WebWithdraw  key={fundsKey} navigate={navigate} onOpenTx={onOpenTx} initialAsset={fundsAsset} />;
+    case 'bank-accounts': return <WebBankAccounts navigate={navigate} />;
     case 'activity':  return <WebActivity  navigate={navigate} onOpenTx={onOpenTx} />;
     case 'support':   return <WebSupport   key={supportKey} navigate={navigate} prefillTx={supportTx} />;
     case 'profile':   return <WebProfile   key={profileKey} navigate={navigate} onLogout={onLogout} initialSection={profileSection} />;
@@ -48,6 +51,8 @@ function AppShell({ onLogout }) {
   const [tradeSide, setTradeSide] = useState('buy');
   const [tradeKey, setTradeKey] = useState(0);
   const [dashboardKey, setDashboardKey] = useState(0);   // bump to remount → scroll to top
+  const [fundsAsset, setFundsAsset] = useState(undefined); // deposit/withdraw pre-selected asset
+  const [fundsKey, setFundsKey] = useState(0);
 
   const navigate = (screen, section) => {
     setActive(screen);
@@ -65,6 +70,11 @@ function AppShell({ onLogout }) {
     if (screen === 'trade') {
       setTradeSide(section === 'sell' ? 'sell' : 'buy');
       setTradeKey(k => k + 1);
+    }
+    // Deposit/Withdraw can be opened on a given asset (e.g. 'AED' → fiat tab)
+    if (screen === 'deposit' || screen === 'withdraw') {
+      setFundsAsset(section);
+      setFundsKey(k => k + 1);
     }
     // Dashboard (Al/Sat home): remount so it lands back at the top
     if (screen === 'dashboard') setDashboardKey(k => k + 1);
@@ -106,6 +116,8 @@ function AppShell({ onLogout }) {
           tradeSide={tradeSide}
           tradeKey={tradeKey}
           dashboardKey={dashboardKey}
+          fundsAsset={fundsAsset}
+          fundsKey={fundsKey}
         />
       </main>
 
@@ -160,6 +172,7 @@ export default function App() {
   useEffect(() => subscribeNumberStyle(() => force(n => n + 1)), []);
   useEffect(() => subscribeLang(() => force(n => n + 1)), []);
   useEffect(() => subscribeTheme(() => force(n => n + 1)), []);
+  useEffect(() => subscribeFiat(() => force(n => n + 1)), []);
 
   return (
     <>

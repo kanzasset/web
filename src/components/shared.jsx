@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import qrcode from 'qrcode-generator';
 import { WBRAND, WFONT, WMONO, wfmt, wdecimals, WTXS } from '../lib/index.js';
 import { t } from '../lib/i18n.js';
 import { useIsMobile } from '../lib/useResponsive.js';
+import { fiatTxStatus } from '../lib/zandMock.js';
 
 export function WSpinner({ size = 14, color }) {
   const arc = color || WBRAND.red;
@@ -124,6 +125,7 @@ export function WTxRow({ tx, last, onOpen }) {
     Delivery: <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7z" stroke={WBRAND.ink} strokeWidth="1.6" strokeLinejoin="round"/><path d="M3 7l9 4 9-4M12 11v10" stroke={WBRAND.ink} strokeWidth="1.6" strokeLinejoin="round"/></svg>,
   };
   const pos = tx.amount > 0;
+  const fst = fiatTxStatus(tx);
   const date = tx.ts.slice(0, 10).split('-').reverse().join('/');
   const time = tx.ts.slice(11, 16);
 
@@ -162,10 +164,17 @@ export function WTxRow({ tx, last, onOpen }) {
         <div style={{ fontFamily: WMONO, fontSize: 10, color: WBRAND.muted, marginTop: 2 }}>{time}</div>
       </div>
       <div>
-        <WPill tone={tx.status === 'completed' ? 'positive' : tx.status === 'pending' ? 'warn' : 'negative'}>
-          {tx.status === 'completed' && WIcon.check(WBRAND.positive)}
-          {t(tx.status[0].toUpperCase() + tx.status.slice(1))}
-        </WPill>
+        {fst ? (
+          <WPill tone={fst.tone}>
+            {fst.tone === 'positive' && WIcon.check(WBRAND.positive)}
+            {t(fst.short[0], fst.short[1])}
+          </WPill>
+        ) : (
+          <WPill tone={tx.status === 'completed' ? 'positive' : tx.status === 'pending' ? 'warn' : 'negative'}>
+            {tx.status === 'completed' && WIcon.check(WBRAND.positive)}
+            {t(tx.status[0].toUpperCase() + tx.status.slice(1))}
+          </WPill>
+        )}
       </div>
     </div>
   );
@@ -375,5 +384,59 @@ export function ProofOfReserveCard() {
         </button>
       </div>
     </WCard>
+  );
+}
+
+// ─── One-time code step (2FA) ─────────────────────────────────
+// Same look as the withdrawal verification: channel card, six digit boxes,
+// resend link and expiry countdown. Used for bank-account add/remove.
+export function WOtpStep({ channel, code, setCode, purpose }) {
+  const mobile = useIsMobile();
+  const refs = useRef([]);
+  const masked = channel === 'email' ? 'a••••t@kanzasset.com' : '+90 532 ••• 7890';
+  const setDigit = (i, v) => {
+    const d = v.replace(/\D/g, '').slice(-1);
+    const next = [...code];
+    next[i] = d;
+    setCode(next);
+    if (d && i < 5 && refs.current[i + 1]) refs.current[i + 1].focus();
+  };
+  const onKey = (i, e) => {
+    if (e.key === 'Backspace' && !code[i] && i > 0 && refs.current[i - 1]) refs.current[i - 1].focus();
+  };
+  return (
+    <div>
+      <div style={{ fontFamily: WFONT, fontSize: 13, color: WBRAND.muted, lineHeight: 1.5 }}>
+        {t('Enter the 6-digit code we sent to')} <strong style={{ color: WBRAND.ink }}>{masked}</strong> {purpose}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: WBRAND.surface, borderRadius: 10, marginTop: 14 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.ink }}>{t('Code sent via')} {channel === 'email' ? t('email') : t('SMS')}</div>
+          <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 1 }}>{masked}</div>
+        </div>
+        <WPill tone="neutral">2FA</WPill>
+      </div>
+      <div style={{ display: 'flex', gap: mobile ? 7 : 8, justifyContent: 'space-between', marginTop: 16 }}>
+        {code.map((d, i) => (
+          <input
+            key={i}
+            ref={el => refs.current[i] = el}
+            value={d}
+            inputMode="numeric"
+            maxLength={1}
+            aria-label={`${t('Digit')} ${i + 1}`}
+            onChange={e => setDigit(i, e.target.value)}
+            onKeyDown={e => onKey(i, e)}
+            autoFocus={i === 0}
+            style={{ flex: 1, minWidth: 0, width: 'auto', height: 56, borderRadius: 10, textAlign: 'center', border: `1.5px solid ${d ? WBRAND.ink : WBRAND.line2}`, background: WBRAND.white, outline: 'none', fontFamily: WMONO, fontSize: mobile ? 20 : 22, fontWeight: 600, color: WBRAND.ink, boxSizing: 'border-box' }}
+          />
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
+        <span style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted }}>{t("Didn't get it?")}</span>
+        <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red }}>{t('Resend code')}</button>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: WBRAND.muted2 }}><WCountdown seconds={299} prefix={t('expires in ')}/></span>
+      </div>
+    </div>
   );
 }

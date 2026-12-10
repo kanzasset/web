@@ -11,6 +11,7 @@ const NUMFMT_EU = '1.234,56  ·  Europe';
 import { WIcon } from '../components/icons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill, WCopyButton } from '../components/primitives.jsx';
 import { useIsMobile } from '../lib/useResponsive.js';
+import { getBankAccounts, usableBankAccounts, BANK_STATUS, maskIban } from '../lib/zandMock.js';
 
 function FormRow({ label, hint, children }) {
   const mobile = useIsMobile();
@@ -330,7 +331,7 @@ function ProfKYC() {
   );
 }
 
-function ProfDestinations() {
+function ProfDestinations({ navigate }) {
   const mobile = useIsMobile();
   const [tab, setTab] = useState('crypto');
   const [addOpen, setAddOpen] = useState(false);
@@ -341,13 +342,8 @@ function ProfDestinations() {
     { l: 'Ledger · USDT',      ch: 'Ethereum · ERC-20', a: '0x88aF12...e8WzX2k', added: 'Apr 11, 2026', verified: true  },
     { l: 'Hot wallet · USDT',  ch: 'Ethereum · ERC-20', a: '0xDeF456...789aBcD', added: 'May 13, 2026', verified: false },
   ];
-  const [bankDef, setBankDef] = useState(0);
-  const banks = [
-    { bank: 'Emirates NBD',    ccy: 'AED', iban: 'AE07 0331 2345 6789 0001 198'  },
-    { bank: 'JP Morgan Chase', ccy: 'USD', iban: '021000021 · 802135 2249'       },
-    { bank: 'Garanti BBVA',    ccy: 'EUR', iban: 'TR33 0006 2000 4290 0000 0001' },
-    { bank: 'Lloyds Bank',     ccy: 'GBP', iban: 'GB29 LOYD 3092 1031 9876 54'   },
-  ];
+  const banks = getBankAccounts().filter(b => b.status !== 'removed');
+  const usableBanks = usableBankAccounts();
   const [shipDef, setShipDef] = useState(0);
   const shipAddrs = [
     { label: 'Home',     city: 'Dubai',    line: 'Marina Plaza, Tower 1, Apt 2208',   country: 'UAE'     },
@@ -365,7 +361,9 @@ function ProfDestinations() {
     <SectionCard
       title={t('Whitelisted destinations')}
       sub={t('Pre-approved crypto addresses, bank accounts and shipping addresses. Withdrawals and physical delivery can only be sent to verified destinations.')}
-      footer={<WPrimary onClick={() => setAddOpen(true)}>{WIcon.plus(WBRAND.onBrand)} {tab === 'crypto' ? t('Add new address') : tab === 'bank' ? t('Add bank account') : t('Add shipping address')}</WPrimary>}
+      footer={tab === 'bank'
+        ? <WPrimary onClick={() => navigate && navigate('bank-accounts')}>{t('Manage bank accounts')}</WPrimary>
+        : <WPrimary onClick={() => setAddOpen(true)}>{WIcon.plus(WBRAND.onBrand)} {tab === 'crypto' ? t('Add new address') : t('Add shipping address')}</WPrimary>}
     >
       <div style={{ padding: '0 22px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', gap: 4, overflowX: mobile ? 'auto' : 'visible', WebkitOverflowScrolling: 'touch' }}>
         {tabs.map(t => {
@@ -405,26 +403,27 @@ function ProfDestinations() {
           </div>
         ))}
 
-        {tab === 'bank' && banks.map((b, i, arr) => (
-          <div key={i} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 14, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', fontFamily: WFONT, fontWeight: 800, fontSize: 11, color: WBRAND.ink, letterSpacing: '0.02em', flexShrink: 0 }}>{b.ccy}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
-                  <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{b.bank}</span>
-                  {bankDef === i && <WPill tone="accent">{t('Default')} {b.ccy}</WPill>}
-                  <WPill tone="positive">{WIcon.check(WBRAND.positive)} {t('Verified')}</WPill>
+        {tab === 'bank' && (
+          <div style={{ padding: '16px 0 4px' }}>
+            <div style={{ fontFamily: WFONT, fontSize: 12.5, color: WBRAND.ink, lineHeight: 1.55 }}>
+              {t('Your bank accounts for fiat deposits and withdrawals are managed in one place: My bank accounts.')}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <WPill tone="positive">{usableBanks.length} {t('active')}</WPill>
+              {banks.length - usableBanks.length > 0 && <WPill tone="warn">{banks.length - usableBanks.length} {t('other')}</WPill>}
+            </div>
+            {usableBanks.map((b, i, arr) => (
+              <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}`, marginTop: i === 0 ? 8 : 0 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', fontFamily: WFONT, fontWeight: 800, fontSize: 10, color: WBRAND.ink, flexShrink: 0 }}>{b.currency}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink }}>{b.bank}</div>
+                  <WMonoNum size={11} color={WBRAND.muted}>{maskIban(b.iban)}</WMonoNum>
                 </div>
-                <WMonoNum size={11} color={WBRAND.muted} style={{ marginTop: 3, display: 'block', wordBreak: 'break-all' }}>{b.iban}</WMonoNum>
+                <WPill tone={BANK_STATUS[b.status].tone}>{t(BANK_STATUS[b.status].en, BANK_STATUS[b.status].tr)}</WPill>
               </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, justifyContent: mobile ? 'flex-end' : 'flex-start' }}>
-              {bankDef !== i && <WSecondary size="sm" onClick={() => { setBankDef(i); toast(`${b.bank} ${t('set as default')} ${b.ccy} ${t('account')}`, { title: t('Default updated') }); }}>{t('Make default')}</WSecondary>}
-              <WSecondary size="sm">{t('Edit')}</WSecondary>
-              <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: WFONT, fontSize: 12, fontWeight: 700, color: WBRAND.red, padding: '6px 4px' }}>{t('Remove')}</button>
-            </div>
+            ))}
           </div>
-        ))}
+        )}
 
         {tab === 'shipping' && shipAddrs.map((a, i, arr) => (
           <div key={i} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 14, padding: '14px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
@@ -467,17 +466,6 @@ export function AddDestinationModal({ tab, onClose }) {
         { id: 'label',   label: t('Label'),          placeholder: t('e.g. Cold wallet · USDT') },
         { id: 'network', label: t('Network'),        value: 'Ethereum · ERC-20', select: ['Ethereum · ERC-20'] },
         { id: 'address', label: t('Wallet address'), placeholder: '0x…', mono: true },
-      ],
-    },
-    bank: {
-      title: t('Add bank account'),
-      sub: t('Accounts must be held in your verified legal name (Ahmet Yılmaz).'),
-      review: t('24-hour security review'),
-      fields: [
-        { id: 'bank',  label: t('Bank name'),      placeholder: t('e.g. Emirates NBD') },
-        { id: 'ccy',   label: t('Currency'),       value: 'AED', select: ['AED', 'USD', 'EUR', 'GBP'] },
-        { id: 'iban',  label: t('IBAN / Account'), placeholder: 'AE07 0331 2345 6789 0001 198', mono: true },
-        { id: 'swift', label: t('SWIFT / BIC'),    placeholder: 'EBILAEAD', mono: true },
       ],
     },
     shipping: {
@@ -549,7 +537,7 @@ export function AddDestinationModal({ tab, onClose }) {
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', background: WBRAND.surface, borderRadius: 10 }}>
                   {WIcon.shield(WBRAND.ink)}
                   <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.ink, lineHeight: 1.5 }}>
-                    {t('New')} {tab === 'crypto' ? t('addresses') : t('accounts')} {t('are held for')} <strong>{t('24 hours')}</strong> {t('before the first withdrawal as a security measure.')}
+                    {t('New')} {t('addresses')} {t('are held for')} <strong>{t('24 hours')}</strong> {t('before the first withdrawal as a security measure.')}
                   </div>
                 </div>
               </div>
@@ -557,7 +545,7 @@ export function AddDestinationModal({ tab, onClose }) {
 
             <div style={{ padding: '18px 24px 22px', display: 'flex', gap: 8 }}>
               <WSecondary size="lg" onClick={onClose} style={{ flex: 1, justifyContent: 'center', height: 52 }}>{t('Cancel')}</WSecondary>
-              <WPrimary size="lg" onClick={() => { setSubmitted(true); toast(tab === 'shipping' ? t('Shipping address added') : `${tab === 'crypto' ? t('Address') : t('Bank account')} ${t('submitted for review')}`, { title: tab === 'shipping' ? t('Address added') : t('Submitted') }); }} style={{ flex: 1, justifyContent: 'center' }}>
+              <WPrimary size="lg" onClick={() => { setSubmitted(true); toast(tab === 'shipping' ? t('Shipping address added') : `${t('Address')} ${t('submitted for review')}`, { title: tab === 'shipping' ? t('Address added') : t('Submitted') }); }} style={{ flex: 1, justifyContent: 'center' }}>
                 {tab === 'shipping' ? t('Add address') : t('Add & verify')}
               </WPrimary>
             </div>
@@ -582,7 +570,7 @@ function ProfPrefs() {
       <FormRow label={t('Display currency')} hint={t('Default currency for portfolio totals and quotes.')}>
         <SelectField value={ccy} onChange={setCcy} groups={[
           { label: 'Crypto', options: ['USDT — US dollar tether', 'USDC — USD Coin', 'AGOLD — AGOLD'] },
-          { label: 'Fiat',   options: ['USD — US Dollar', 'AED — UAE Dirham', 'EUR — Euro', 'GBP — Pound Sterling'] },
+          { label: 'Fiat',   options: ['USD — US Dollar', 'AED — UAE Dirham', 'EUR — Euro'] },
         ]}/>
       </FormRow>
       <FormRow label={t('Number format')} hint={t('How amounts are grouped across the app — thousands and decimal marks.')}>
@@ -731,7 +719,7 @@ export function WebProfile({ navigate, onLogout, initialSection = 'account' }) {
           {section === 'account'      && <ProfAccount navigate={navigate}/>}
           {section === 'security'     && <ProfSecurity/>}
           {section === 'kyc'          && <ProfKYC/>}
-          {section === 'destinations' && <ProfDestinations/>}
+          {section === 'destinations' && <ProfDestinations navigate={navigate}/>}
           {section === 'prefs'        && <ProfPrefs/>}
           {section === 'help'         && <ProfHelp navigate={navigate}/>}
           {section === 'close'        && <ProfCloseAccount onLogout={onLogout}/>}

@@ -30,3 +30,7 @@ export const subscribeLang = (fn) => { _subs.add(fn); return () => _subs.delete(
 // different contexts (e.g. "Open" → "Açık" for tickets vs "Açılış" for a chart).
 // Missing keys fall back to the English text, so nothing ever breaks.
 export const t = (en, tr2) => (_lang === 'tr' ? (tr2 ?? tr[en] ?? en) : en);
+
+// tf('Your {ccy} deposit account', { ccy: 'AED' }) → translated sentence with
+// placeholders filled in, so Turkish can use its own word order.
+export const tf = (en, vars = {}, tr2) => t(en, tr2).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));

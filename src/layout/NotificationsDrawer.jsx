@@ -11,6 +11,7 @@ const NOTIF_GROUPS = [
       { id: 'n1', tone: 'positive', unread: true,  type: 'Mint',     title: 'Mint completed',                   sub: '1.2000 AGOLD · paid 162.98 USDT · tx 9301',              time: '12 min ago',   actionLabel: 'View tx' },
       { id: 'n2', tone: 'warn',     unread: true,  type: 'Security', title: 'New whitelist pending review',      sub: 'USDC address · 0xDeF456…789aBcD · 8h remaining',        time: '2 hours ago',  actionLabel: 'Review' },
       { id: 'n3', tone: 'neutral',  unread: true,  type: 'Price',    title: 'Price alert · AGOLD crossed $135',   sub: 'Spot trading at $135.82 · +0.24% past 24h',             time: '4 hours ago' },
+      { id: 'n9', tone: 'warn',     unread: true,  type: 'Deposit',  title: 'Deposit received, under review',    sub: '25,000.00 AED · May 13 · from AE•• •••• 6590',          time: '5 hours ago',  actionLabel: 'View tx' },
       { id: 'n4', tone: 'neutral',  unread: false, type: 'System',   title: 'Login from new device',             sub: 'MacBook Pro · Chrome · Istanbul · 87.245.190.x',        time: '7 hours ago' },
     ],
   },
@@ -18,6 +19,7 @@ const NOTIF_GROUPS = [
     label: 'Yesterday',
     items: [
       { id: 'n5', tone: 'positive', unread: false, type: 'Deposit',  title: 'Deposit received',                  sub: '5,000.00 USDT · Ethereum · 12 confirmations',           time: 'Yesterday',    actionLabel: 'View tx' },
+      { id: 'n10', tone: 'positive', unread: false, type: 'Deposit', title: 'Deposit received',                  sub: '80,000.00 AED · May 6 · from AE•• •••• 6590',           time: 'Yesterday',    actionLabel: 'View tx' },
       { id: 'n6', tone: 'positive', unread: false, type: 'Vault',    title: 'Vault audit published',             sub: 'Bureau Veritas · April 2026 attestation',               time: 'Yesterday',    actionLabel: 'Open report' },
     ],
   },

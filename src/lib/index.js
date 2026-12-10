@@ -2,6 +2,7 @@
 // Light / dark palettes. WBRAND is a live object; applyTheme() copies the
 // chosen palette into it and notifies subscribers so the whole app re-renders.
 import { getLang } from './i18n.js';
+import { FIAT_CONFIG } from './fiatConfig.js';
 
 const WLIGHT = {
   red:     '#D4202B',
@@ -217,12 +218,12 @@ export function wregroup(typed) {
 // stablecoins, and fiat — no other crypto (BTC/ETH/... are not supported).
 export const WRATES = {
   AGOLD: 135.82, USDT: 1, USDC: 1, USD: 1,
-  AED: 0.27225, EUR: 1.08, GBP: 1.27,
+  AED: 0.27225, EUR: 1.08,
 };
 
 export const WBALANCES = {
   AGOLD: 7500, USDT: 10000, USDC: 5000,
-  AED: 100000, USD: 50000, EUR: 0, GBP: 0,
+  AED: 100000, USD: 50000, EUR: 0,
 };
 
 export const WMETA = {
@@ -232,7 +233,6 @@ export const WMETA = {
   AED:  { name: 'UAE Dirham',     kind: 'fiat'   },
   USD:  { name: 'US Dollar',      kind: 'fiat'   },
   EUR:  { name: 'Euro',           kind: 'fiat'   },
-  GBP:  { name: 'Pound Sterling', kind: 'fiat'   },
 };
 
 // 24h change per symbol (mock) — drives the markets/quote colouring.
@@ -293,17 +293,25 @@ export function wTotalUSDT() {
 export function wTotalIn(sym) { return wTotalUSDT() / (WRATES[sym] ?? 1); }
 
 // ─── Transaction history ──────────────────────────────────────
-export const WTXS = [
+// Fiat (AED) rows carry `fiat.state` (see zandMock.js fiatTxStatus) and show
+// the sender's / destination's masked account. Deposits returned by the bank
+// (state "reversed") stay internal unless show_reversed_deposits_to_client.
+const WTXS_ALL = [
   { id: 'tx-9330', ts: '2026-05-14 11:02:00', type: 'Delivery', asset: 'AGOLD', amount: -1000.0000, paid: "Brink's · Dubai",    status: 'pending', stage: 'processing' },
   { id: 'tx-9326', ts: '2026-05-14 09:20:00', type: 'Delivery', asset: 'AGOLD', amount: -2000.0000, paid: "Brink's · Istanbul", status: 'pending', stage: 'accepted'   },
   { id: 'tx-9320', ts: '2026-05-13 16:44:00', type: 'Delivery', asset: 'AGOLD', amount: -1000.0000, paid: "Brink's · Dubai",    status: 'pending', stage: 'awaiting'   },
+  { id: 'tx-9318', ts: '2026-05-13 14:02:00', type: 'Deposit',  asset: 'AED',  amount:  25000.00, paid: 'AE•• •••• 6590', status: 'pending',   fiat: { state: 'held' } },
   { id: 'tx-9312', ts: '2026-05-13 10:15:00', type: 'Delivery', asset: 'AGOLD', amount: -1000.0000, paid: "Brink's · Dubai",    status: 'pending', stage: 'transit'    },
   { id: 'tx-9301', ts: '2026-05-12 09:42:11', type: 'Mint',     asset: 'AGOLD', amount:   1.2000, paid: '162.98 USDT',  status: 'completed' },
   { id: 'tx-9298', ts: '2026-05-11 14:08:03', type: 'Deposit',  asset: 'USDT', amount:   5000.00, paid: '—',            status: 'completed' },
   { id: 'tx-9277', ts: '2026-05-10 18:51:44', type: 'Redeem',   asset: 'AGOLD', amount:  -0.8000, paid: '108.66 USDT',  status: 'completed' },
-  { id: 'tx-9251', ts: '2026-05-09 11:30:09', type: 'Withdraw', asset: 'AED',  amount: -12000.00, paid: '—',            status: 'completed' },
+  { id: 'tx-9262', ts: '2026-05-10 09:12:40', type: 'Withdraw', asset: 'AED',  amount: -60000.00, paid: 'AE•• •••• 6590', status: 'pending',   fiat: { state: 'pending' } },
+  { id: 'tx-9258', ts: '2026-05-09 16:20:05', type: 'Withdraw', asset: 'AED',  amount: -8000.00,  paid: 'AE•• •••• 6590', status: 'pending',   fiat: { state: 'processing' } },
+  { id: 'tx-9251', ts: '2026-05-09 11:30:09', type: 'Withdraw', asset: 'AED',  amount: -12000.00, paid: 'AE•• •••• 6590', status: 'completed', fiat: { state: 'completed' } },
+  { id: 'tx-9236', ts: '2026-05-08 10:41:52', type: 'Withdraw', asset: 'AED',  amount: -5000.00,  paid: 'AE•• •••• 8765', status: 'failed',    fiat: { state: 'returned' } },
+  { id: 'tx-9229', ts: '2026-05-07 15:03:27', type: 'Deposit',  asset: 'AED',  amount:  3000.00,  paid: 'AE•• •••• 0199', status: 'failed',    fiat: { state: 'reversed' } },
   { id: 'tx-9218', ts: '2026-05-07 10:05:18', type: 'Mint',     asset: 'AGOLD', amount:   3.5000, paid: '475.37 USDT',  status: 'completed' },
-  { id: 'tx-9201', ts: '2026-05-06 19:47:32', type: 'Deposit',  asset: 'AED',  amount:  80000.00, paid: '—',            status: 'completed' },
+  { id: 'tx-9201', ts: '2026-05-06 19:47:32', type: 'Deposit',  asset: 'AED',  amount:  80000.00, paid: 'AE•• •••• 6590', status: 'completed', fiat: { state: 'credited' } },
   { id: 'tx-9189', ts: '2026-05-05 13:14:01', type: 'Redeem',   asset: 'AGOLD', amount:  -0.5000, paid: '67.91 USDT',   status: 'pending'   },
   { id: 'tx-9165', ts: '2026-05-04 15:20:00', type: 'Delivery', asset: 'AGOLD', amount: -2000.0000, paid: "Brink's · Istanbul", status: 'completed', stage: 'delivered' },
   { id: 'tx-9131', ts: '2026-05-03 09:40:00', type: 'Delivery', asset: 'AGOLD', amount: -1000.0000, paid: "Brink's · Dubai",    status: 'completed', stage: 'delivered' },
@@ -315,6 +323,7 @@ export const WTXS = [
   { id: 'tx-9054', ts: '2026-04-28 14:09:47', type: 'Deposit',  asset: 'USDT', amount:  10000.00, paid: '—',            status: 'completed' },
   { id: 'tx-9032', ts: '2026-04-27 11:30:00', type: 'Mint',     asset: 'AGOLD', amount:   5.0000, paid: '679.10 USDT',  status: 'completed' },
 ];
+export const WTXS = WTXS_ALL.filter(tx => !(tx.fiat?.state === 'reversed' && !FIAT_CONFIG.show_reversed_deposits_to_client));
 
 // ─── Physical-delivery pipeline stages ────────────────────────
 // Deliveries move through these steps; the UI renders a card per stage and a

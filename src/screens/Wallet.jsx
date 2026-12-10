@@ -116,7 +116,7 @@ export function WebWallet({ navigate }) {
           <div style={{ padding: '40px 22px', textAlign: 'center', fontFamily: WFONT, fontSize: 13, color: WBRAND.muted }}>{t('No assets match this filter.')}</div>
         ) : assets.map((a, i) => {
           const zero = a.balance === 0;
-          const priceStr = a.symbol === 'AGOLD' ? '$135.82' : a.symbol === 'AED' ? '$0.272' : a.symbol === 'EUR' ? '$1.080' : a.symbol === 'GBP' ? '$1.270' : '$1.000';
+          const priceStr = a.symbol === 'AGOLD' ? '$135.82' : a.symbol === 'AED' ? '$0.272' : a.symbol === 'EUR' ? '$1.080' : '$1.000';
           return (
             <div key={a.symbol} style={{ display: 'grid', gridTemplateColumns: tblCols, gap: 12, padding: '14px 22px', alignItems: 'center', borderBottom: i === assets.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, opacity: zero ? 0.65 : 1, minWidth: 0 }}>
@@ -142,8 +142,8 @@ export function WebWallet({ navigate }) {
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
-                <AssetActionBtn label={t('Deposit')}  compact={compactBtn} icon={compactBtn ? WIcon.download(WBRAND.ink) : undefined} onClick={() => navigate('deposit')}/>
-                <AssetActionBtn label={t('Withdraw')} compact={compactBtn} icon={compactBtn ? WIcon.upload(WBRAND.ink) : undefined} onClick={() => navigate('withdraw')} disabled={zero}/>
+                <AssetActionBtn label={t('Deposit')}  compact={compactBtn} icon={compactBtn ? WIcon.download(WBRAND.ink) : undefined} onClick={() => navigate('deposit', a.symbol)}/>
+                <AssetActionBtn label={t('Withdraw')} compact={compactBtn} icon={compactBtn ? WIcon.upload(WBRAND.ink) : undefined} onClick={() => navigate('withdraw', a.symbol)} disabled={zero}/>
               </div>
             </div>
           );

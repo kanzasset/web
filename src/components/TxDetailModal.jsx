@@ -4,6 +4,7 @@ import { useIsMobile } from '../lib/useResponsive.js';
 import { WIcon } from './icons.jsx';
 import { WCoinDot } from './coinicons.jsx';
 import { WPill, WPrimary, WSecondary, WMonoNum, WCopyButton } from './primitives.jsx';
+import { fiatTxStatus, isFiatCurrency } from '../lib/zandMock.js';
 
 // Per-type metadata for the detail view
 export function txMeta(tx) {
@@ -13,8 +14,8 @@ export function txMeta(tx) {
   const base = {
     Mint:     { title: 'Mint AGOLD',   network: 'Ethereum · ERC-20', counterLabel: 'Paid' },
     Redeem:   { title: 'Redeem AGOLD', network: 'Ethereum · ERC-20', counterLabel: 'Received' },
-    Deposit:  { title: 'Deposit',     network: ['AED', 'USD', 'EUR', 'GBP'].includes(tx.asset) ? 'Bank wire · SWIFT' : 'Ethereum · ERC-20', counterLabel: 'Source' },
-    Withdraw: { title: 'Withdraw',    network: 'Bank wire · SWIFT', counterLabel: 'Destination' },
+    Deposit:  { title: 'Deposit',     network: isFiatCurrency(tx.asset) ? 'Bank transfer · UAE' : 'Ethereum · ERC-20', counterLabel: isFiatCurrency(tx.asset) ? 'Sender account' : 'Source' },
+    Withdraw: { title: 'Withdraw',    network: isFiatCurrency(tx.asset) ? 'Bank transfer · UAE' : 'Bank wire · SWIFT', counterLabel: 'Destination' },
     Transfer: { title: 'Transfer',    network: 'Kanzasset internal', counterLabel: 'Counterparty' },
     Delivery: { title: 'Physical delivery', network: "Brink's secure logistics", counterLabel: 'Destination' },
   }[tx.type] || { title: tx.type, network: '—', counterLabel: 'Detail' };
@@ -41,7 +42,9 @@ export function WTxDetailModal({ tx, onClose, onSupport }) {
         { l: 'Network', v: m.network },
         { l: 'Date & time', v: `${m.date} · ${m.time}` },
         { l: 'Network fee', v: tx.type === 'Mint' || tx.type === 'Redeem' ? 'Covered by Kanzasset' : (tx.type === 'Transfer' ? 'Free' : '—') },
+        ...(tx.fiat?.state === 'returned' ? [{ l: 'Balance', v: 'Amount credited back to your balance' }] : []),
       ];
+  const fst = fiatTxStatus(tx);
 
   return (
     <div onClick={onClose} style={{
@@ -80,7 +83,9 @@ export function WTxDetailModal({ tx, onClose, onSupport }) {
               ? (() => { const st = DELIVERY_STAGES[tx.stage] || DELIVERY_STAGES.processing; return (
                   <WPill tone={st.tone}>{st.tone === 'positive' && WIcon.check(WBRAND.positive)}{t(st.en, st.tr)}</WPill>
                 ); })()
-              : (
+              : fst ? (
+                <WPill tone={fst.tone}>{fst.tone === 'positive' && WIcon.check(WBRAND.positive)}{t(fst.en, fst.tr)}</WPill>
+              ) : (
                 <WPill tone={tx.status === 'completed' ? 'positive' : tx.status === 'pending' ? 'warn' : 'negative'}>
                   {tx.status === 'completed' && WIcon.check(WBRAND.positive)}
                   {t(tx.status[0].toUpperCase() + tx.status.slice(1))}

@@ -133,7 +133,7 @@ export function WebActivity({ navigate, onOpenTx }) {
               {filtersOpen && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                   <FilterDropdown label="Type"   value={typeFilter}   options={['All', 'Mint', 'Redeem', 'Deposit', 'Withdraw']}  onChange={setTypeFilter}/>
-                  <FilterDropdown label="Asset"  value={assetFilter}  options={['All', 'AGOLD', 'USDT', 'USDC', 'AED', 'USD', 'EUR', 'GBP']}   onChange={setAssetFilter}/>
+                  <FilterDropdown label="Asset"  value={assetFilter}  options={['All', 'AGOLD', 'USDT', 'USDC', 'AED', 'USD', 'EUR']}   onChange={setAssetFilter}/>
                   <FilterDropdown label="Status" value={statusFilter} options={['All', 'Completed', 'Pending', 'Failed']}                      onChange={setStatusFilter}/>
                   <div style={{ width: '100%' }}/>
                   <WRangeTabs value={range} onChange={setRange} options={['7D', '30D', '90D', '1Y', 'ALL']}/>
@@ -147,7 +147,7 @@ export function WebActivity({ navigate, onOpenTx }) {
                 <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search by ID, asset, counterparty…')} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: WFONT, fontSize: 13, color: WBRAND.ink }}/>
               </div>
               <FilterDropdown label="Type"   value={typeFilter}   options={['All', 'Mint', 'Redeem', 'Deposit', 'Withdraw']}  onChange={setTypeFilter}/>
-              <FilterDropdown label="Asset"  value={assetFilter}  options={['All', 'AGOLD', 'USDT', 'USDC', 'AED', 'USD', 'EUR', 'GBP']}   onChange={setAssetFilter}/>
+              <FilterDropdown label="Asset"  value={assetFilter}  options={['All', 'AGOLD', 'USDT', 'USDC', 'AED', 'USD', 'EUR']}   onChange={setAssetFilter}/>
               <FilterDropdown label="Status" value={statusFilter} options={['All', 'Completed', 'Pending', 'Failed']}                      onChange={setStatusFilter}/>
               <div style={{ flex: 1 }}/>
               <WRangeTabs value={range} onChange={setRange} options={['7D', '30D', '90D', '1Y', 'ALL']}/>

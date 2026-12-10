@@ -15,9 +15,9 @@ const WTICKETS = [
     id: 'TKT-4821', subject: 'Withdrawal not received', category: 'Withdrawals',
     status: 'open', priority: 'high', tx: 'tx-9251', updated: '2026-05-12 10:15',
     messages: [
-      { from: 'user', name: 'You', ts: '2026-05-11 16:40', body: 'My AED 12,000 withdrawal (tx-9251) was marked complete but hasn\'t arrived in my Emirates NBD account.' },
-      { from: 'agent', name: 'Selin · Support', ts: '2026-05-11 17:05', body: 'Thanks for reaching out. I can see the transfer left our account on May 9. Bank settlement can take 1–2 business days — I\'m chasing the correspondent bank now.' },
-      { from: 'agent', name: 'Selin · Support', ts: '2026-05-12 10:15', body: 'Update: the funds cleared the intermediary this morning and should land in your account within a few hours. I\'ll keep this open until you confirm.' },
+      { from: 'user', name: 'You', ts: '2026-05-11 16:40', body: 'My AED 12,000 withdrawal (tx-9251) shows as completed but I can\'t see it in my Mashreq account yet.' },
+      { from: 'agent', name: 'Selin · Support', ts: '2026-05-11 17:05', body: 'Thanks for reaching out. I can see the transfer was sent to your approved account on May 9. Some banks take a few hours to show incoming transfers. I\'m checking with the bank now.' },
+      { from: 'agent', name: 'Selin · Support', ts: '2026-05-12 10:15', body: 'Update: the bank confirmed the payment was credited to your account this morning. I\'ll keep this ticket open until you confirm.' },
     ],
   },
   {
@@ -33,7 +33,7 @@ const WTICKETS = [
     status: 'resolved', priority: 'normal', tx: null, updated: '2026-05-05 14:20',
     messages: [
       { from: 'user', name: 'You', ts: '2026-05-04 11:00', body: 'How long does it take to verify a new bank account for withdrawals?' },
-      { from: 'agent', name: 'Selin · Support', ts: '2026-05-04 11:20', body: 'New accounts go through a 24-hour security review. You\'ll get an email once it\'s approved.' },
+      { from: 'agent', name: 'Selin · Support', ts: '2026-05-04 11:20', body: 'New bank accounts are reviewed to check they are in your name, followed by a short cooling-off period. You\'ll get an email once the account is active.' },
       { from: 'user', name: 'You', ts: '2026-05-05 14:18', body: 'Approved now, thanks!' },
       { from: 'agent', name: 'Selin · Support', ts: '2026-05-05 14:20', body: 'Glad to hear it. Closing this ticket — reach out any time.' },
     ],
