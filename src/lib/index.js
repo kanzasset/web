@@ -223,7 +223,7 @@ export const WRATES = {
 
 export const WBALANCES = {
   AGOLD: 7500, USDT: 10000, USDC: 5000,
-  AED: 100000, USD: 50000, EUR: 0,
+  AED: 100000, USD: 50000, EUR: 20000,
 };
 
 export const WMETA = {

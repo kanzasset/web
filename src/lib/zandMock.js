@@ -11,8 +11,11 @@ export const CLIENT = {
   tier: 'tier2',
 };
 
-// ─── Demo switch ──────────────────────────────────────────────
-// Lets reviewers see each deposit-screen state and flip the fiat rail.
+// ─── Demo state (code only) ──────────────────────────────────
+// Deposit-screen state and fiat rail override for testing. Not exposed in the
+// client UI: change the defaults below in code to see another state.
+// scenario: 'normal' | 'no_bank' | 'no_va' | 'va_blocked' | 'single_name'
+// rail: null (use FIAT_CONFIG.fiat_rail) | 'zand_va' | 'legacy_reference'
 export const DEMO_SCENARIOS = [
   { id: 'normal',      en: 'Normal',                tr: 'Normal' },
   { id: 'no_bank',     en: 'No approved bank account', tr: 'Onaylı banka hesabı yok' },
@@ -23,22 +26,19 @@ export const DEMO_SCENARIOS = [
 
 const DEMO_KEY = 'kz-fiat-demo';
 let _demo = { scenario: 'normal', rail: null };
-try {
-  const raw = typeof localStorage !== 'undefined' && localStorage.getItem(DEMO_KEY);
-  if (raw) _demo = { ..._demo, ...JSON.parse(raw) };
-} catch { /* noop */ }
+// Drop any state saved by the earlier on-screen demo switch.
+try { if (typeof localStorage !== 'undefined') localStorage.removeItem(DEMO_KEY); } catch { /* noop */ }
 
 const _subs = new Set();
 const _emit = () => _subs.forEach(fn => { try { fn(); } catch { /* noop */ } });
 export const subscribeFiat = (fn) => { _subs.add(fn); return () => _subs.delete(fn); };
 
-const _saveDemo = () => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(_demo)); } catch { /* noop */ } };
 export const getDemoScenario = () => _demo.scenario;
-export const setDemoScenario = (id) => { _demo = { ..._demo, scenario: id }; _saveDemo(); _emit(); };
+export const setDemoScenario = (id) => { _demo = { ..._demo, scenario: id }; _emit(); };
 
 // fiat_rail comes from config; the demo switch can override it for review.
 export const getFiatRail = () => _demo.rail || FIAT_CONFIG.fiat_rail;
-export const setFiatRailOverride = (rail) => { _demo = { ..._demo, rail }; _saveDemo(); _emit(); };
+export const setFiatRailOverride = (rail) => { _demo = { ..._demo, rail }; _emit(); };
 
 export const clientLegalName = () => _demo.scenario === 'single_name' ? 'Yılmaz' : CLIENT.legalName;
 export const legalNameOk = () => clientLegalName().trim().split(/\s+/).length >= 2;
@@ -106,6 +106,8 @@ let _accounts = [
   { id: 'ba-3', bank: 'First Abu Dhabi Bank',        iban: 'AE090230000007712004431', currency: 'AED', status: 'cooling_off',  added: '2026-12-08' },
   { id: 'ba-4', bank: 'Dubai Islamic Bank',          iban: 'AE230440000001122334455', currency: 'AED', status: 'under_review', added: '2026-12-09' },
   { id: 'ba-5', bank: 'Commercial Bank of Dubai',    iban: 'AE280350000003141592653', currency: 'AED', status: 'rejected',     added: '2026-11-14' },
+  { id: 'ba-7', bank: 'Mashreq Bank',                iban: 'AE450350000007788123401', currency: 'USD', status: 'active',       added: '2026-04-15', whitelistId: 'WL-55130' },
+  { id: 'ba-8', bank: 'Abu Dhabi Commercial Bank',   iban: 'AE540330000004455667702', currency: 'EUR', status: 'active',       added: '2026-05-21', whitelistId: 'WL-55131' },
   { id: 'ba-6', bank: 'RAKBANK',                     iban: 'AE450400000006677889900', currency: 'AED', status: 'removed',      added: '2026-04-02' },
 ];
 
@@ -122,7 +124,7 @@ export function ibanAlreadyListed(iban) {
 }
 export const isOwnVaIban = (iban) => Object.values(VAS).some(v => v.iban === compactIban(iban));
 
-let _seq = 7;
+let _seq = 9;
 export function addBankAccount({ bank, iban, currency, proofName, proofType, replaces }) {
   const acc = {
     id: `ba-${_seq++}`, bank: bank.trim(), iban: compactIban(iban), currency,
@@ -144,8 +146,8 @@ export function requestRemoval(id) {
 // ─── Balances used by the fiat withdrawal screen ─────────────
 // Our ledger is the source of truth; amounts locked for pending orders,
 // redemptions or deliveries are not available to withdraw (OMS 12.2).
-export const LOCKED_FIAT = { AED: 15000, USD: 0, EUR: 0 };
-export const WITHDRAWN_TODAY = { AED: 12000, USD: 0, EUR: 0 };
+export const LOCKED_FIAT = { AED: 15000, USD: 5000, EUR: 2500 };
+export const WITHDRAWN_TODAY = { AED: 12000, USD: 3000, EUR: 0 };
 
 // ─── Fiat transaction status labels ──────────────────────────
 // tx.fiat.state for deposits: credited | held | reversed

@@ -17,7 +17,7 @@ export const FIAT_CONFIG = {
   // USD and EUR appear only when added here. UNVERIFIED: whether USD/EUR
   // client money accounts can be opened at Zand and whether they pay out by
   // SWIFT. Decided by: AGOLD team, CFO, Zand confirmation.
-  enabled_fiat_currencies: ['AED'],
+  enabled_fiat_currencies: ['AED', 'USD', 'EUR'],
 
   // Waiting period after an approved bank account (or a change) before it
   // can be used. PLACEHOLDER (TBD, Back-Office open decision 36).

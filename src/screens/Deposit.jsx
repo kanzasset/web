@@ -8,7 +8,6 @@ import { t, tf } from '../lib/i18n.js';
 import { useIsMobile, useElementWidth } from '../lib/useResponsive.js';
 import { enabledFiat, showSwift, ZAND_BANK_NAME, ZAND_SWIFT_BIC } from '../lib/fiatConfig.js';
 import { getFiatRail, depositState, getVirtualAccount, usableBankAccounts, formatIban, maskIban, BANK_STATUS, clientLegalName } from '../lib/zandMock.js';
-import { FiatDemoSwitch } from '../components/FiatDemoSwitch.jsx';
 import { LegacyFiatDeposit } from './DepositLegacy.jsx';
 
 export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
@@ -125,7 +124,6 @@ export function WebDeposit({ navigate, initialAsset, onOpenTx }) {
               {getFiatRail() === 'legacy_reference'
                 ? <LegacyFiatDeposit currency={fiatAsset.symbol}/>
                 : <ZandFiatDeposit currency={fiatAsset.symbol} navigate={navigate}/>}
-              <FiatDemoSwitch/>
             </>
           )}
         </div>
