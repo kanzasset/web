@@ -7,7 +7,8 @@ import { WCoinDot } from './coinicons.jsx';
 import { WCard, WNum, WMonoNum, WPrimary, WSecondary, WPill } from './primitives.jsx';
 import { WPriceChart, WRangeTabs } from './charts.jsx';
 import { useIsMobile, useElementWidth, useElementHeight } from '../lib/useResponsive.js';
-import { t } from '../lib/i18n.js';
+import { t, tf, getLang } from '../lib/i18n.js';
+import { FEES_CONFIG, tradeQuote, pctLabel } from '../lib/feesConfig.js';
 
 const STABLE = ['USDT', 'USDC', 'USD'];
 // Quote-style currencies (fiat + USD stablecoins) sit on the right of a pair.
@@ -252,12 +253,14 @@ function SlippageModal({ value, onClose, onSave }) {
 // success screen (check → summary → detail rows → track/close).
 function TradeDoneModal({ trade, onClose, onTrack }) {
   const mobile = useIsMobile();
-  const { from, to, paid, received, rate, feePct } = trade;
+  const { from, to, paid, received, rate, commission, conversion, hasConversion } = trade;
+  const lang = getLang();
   const rows = [
     { l: t('You paid', 'Ödediğin'),      v: `${wfmt(paid, wdecimals(from))} ${from}` },
     { l: t('You received', 'Aldığın'),   v: `${wfmt(received, wdecimals(to))} ${to}` },
     { l: t('Rate', 'Fiyat'),             v: `1 ${to} = ${wfmt(rate, wPriceDecimals(rate))} ${from}` },
-    { l: t('Fee', 'İşlem ücreti'),       v: feePct > 0 ? `%${wfmt(feePct, 2)}` : t('Free', 'Ücretsiz') },
+    { l: tf('Commission ({pct})', { pct: pctLabel(FEES_CONFIG.trade_commission_pct, lang) }, 'Komisyon ({pct})'), v: `${wfmt(commission, wdecimals(from))} ${from}` },
+    ...(hasConversion ? [{ l: tf('Conversion fee ({pct})', { pct: pctLabel(FEES_CONFIG.conversion_fee_pct, lang) }, 'Çevrim ücreti ({pct})'), v: `${wfmt(conversion, wdecimals(from))} ${from}` }] : []),
     { l: t('Status', 'Durum'),           v: t('Completed', 'Tamamlandı'), pill: true },
   ];
   return (
@@ -327,14 +330,15 @@ export function WExchangePanel({ navigate }) {
   useEffect(() => { setAmount(a => wregroup(a, from)); }, [from]);
 
   const amt = wparse(amount);
-  const out = (WRATES[from] && WRATES[to]) ? wfloor(amt * WRATES[from] / WRATES[to], to) : 0;
+  // Commission and any conversion fee are taken in the pay asset and deducted
+  // from what is received (see feesConfig.js).
+  const quote = tradeQuote(from, to, amt);
+  const out = quote.out;
+  const lang = getLang();
   const payBalance = WBALANCES[from] ?? 0;
   const insufficient = amt > payBalance + 1e-9;
   const canSubmit = out > 0 && !insufficient;
 
-  // Currency fee: AED is the base currency, so trades with AED on either side are
-  // fee-free; any other (cross-currency) conversion carries an FX fee.
-  const currencyFeePct = (from === 'AED' || to === 'AED') ? 0 : 0.10;
   const slip = parseFloat(slippage) || 0;
   const minReceived = wfloor(out * (1 - slip / 100), to);
 
@@ -369,7 +373,7 @@ export function WExchangePanel({ navigate }) {
     if (!canSubmit) return;
     setDone({
       from, to, paid: amt, received: out, rate: WRATES[to] / WRATES[from],
-      feePct: currencyFeePct,
+      commission: quote.commission, conversion: quote.conversion, hasConversion: quote.hasConversion,
     });
     setAmount('');
   };
@@ -405,6 +409,7 @@ export function WExchangePanel({ navigate }) {
           {/* Order details — natural height with consistent row spacing */}
           <div style={{ marginTop: 8, background: WBRAND.surface2, border: `1px solid ${WBRAND.line}`, borderRadius: 14, padding: '4px 16px 6px' }}>
             <DRow label={t('Estimated price', 'Tahmini fiyat')}
+              hint={t('The price includes our dealing margin.', 'Fiyata işlem marjımız dahildir.')}
               info={t('The current estimated market price. Your order is calculated from this and may move slightly at the moment of execution.',
                       'Şu anki tahmini piyasa fiyatı. Emrin bu fiyat baz alınarak hesaplanır ve gerçekleşme anında hafifçe değişebilir.')}>
               <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>1 {cBase} = {wfmt(rate, wdecimals(cQuote))} {cQuote}</span>
@@ -420,18 +425,22 @@ export function WExchangePanel({ navigate }) {
                       'Kayma toleransın uygulandıktan sonra eline geçmesi garanti edilen en düşük miktar.')}>
               <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>{wfmt(minReceived, wdecimals(to))} {to}</span>
             </DRow>
-            <DRow label={t('Trade fee', 'İşlem ücreti')} last={currencyFeePct === 0}
-              info={t('The fee Kanzasset charges per trade. Currently waived as a promotion.',
-                      'Kanzasset’in işlem başına aldığı ücret. Şu an promosyonel olarak ücretsiz.')}>
-              <span style={{ fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.positive, background: 'rgba(15,122,71,0.10)', padding: '2px 8px', borderRadius: 6 }}>{t('Free', 'Ücretsiz')}</span>
+            <DRow label={tf('Commission ({pct})', { pct: pctLabel(FEES_CONFIG.trade_commission_pct, lang) }, 'Komisyon ({pct})')}
+              info={t('Our commission on the trade value, in the asset you pay with. It is deducted from what you receive.',
+                      'İşlem tutarı üzerinden aldığımız komisyon, ödediğin varlık cinsinden. Alacağın miktardan düşülür.')}>
+              <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>{wfmt(quote.commission, wdecimals(from))} {from}</span>
             </DRow>
-            {currencyFeePct > 0 && (
-              <DRow label={t('Currency fee', 'Kur ücreti')} last
-                info={t('An FX fee applied to cross-currency conversions. Trades with AED (the base currency) on either side are free.',
-                        'Çapraz para birimi dönüşümlerine uygulanan kur ücreti. Baz para birimi AED taraflardan biriyse işlem ücretsizdir.')}>
-                <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>%{wfmt(currencyFeePct, 2)}</span>
+            {quote.hasConversion && (
+              <DRow label={tf('Conversion fee ({pct})', { pct: pctLabel(FEES_CONFIG.conversion_fee_pct, lang) }, 'Çevrim ücreti ({pct})')}
+                info={t('Charged on the amount converted when USDT or USDC is one side of the trade. It is deducted from what you receive.',
+                        'USDT ya da USDC işlemin bir tarafındaysa çevrilen tutar üzerinden alınır. Alacağın miktardan düşülür.')}>
+                <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>{wfmt(quote.conversion, wdecimals(from))} {from}</span>
               </DRow>
             )}
+            <DRow label={t('Estimated total', 'Tahmini toplam')} last
+              info={t('What you pay, fees included.', 'Ücretler dahil ödeyeceğin tutar.')}>
+              <span style={{ fontFamily: WFONT, fontSize: 12.5, fontWeight: 700, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>{wfmt(quote.total, wdecimals(from))} {from}</span>
+            </DRow>
           </div>
 
           <WPrimary size="lg" tone="green" onClick={submit} disabled={!canSubmit} style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}>

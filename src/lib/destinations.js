@@ -38,8 +38,10 @@ export function addCryptoAddress({ label, address, owner, held, custodian, recip
   return a;
 }
 
-export function removeCryptoAddress(id) {
-  _crypto = _crypto.map(a => a.id === id ? { ...a, status: 'removed' } : a);
+// Removal needs a verification code (done in the UI), approval by our team and
+// a waiting period, like bank accounts. The address stays usable until then.
+export function requestCryptoRemoval(id) {
+  _crypto = _crypto.map(a => a.id === id ? { ...a, pendingRemoval: true } : a);
   notifyChange();
 }
 

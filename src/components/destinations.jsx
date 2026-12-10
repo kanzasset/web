@@ -13,7 +13,7 @@ import {
   validateUaeIban, formatIban, compactIban, maskIban, ibanAlreadyListed, isOwnVaIban,
 } from '../lib/zandMock.js';
 import {
-  addCryptoAddress, removeCryptoAddress, isEthAddress, cryptoAddressListed, shortAddress,
+  addCryptoAddress, requestCryptoRemoval, isEthAddress, cryptoAddressListed, shortAddress,
   usableCryptoAddresses, pendingCryptoAddresses, saveDeliveryAddress,
 } from '../lib/destinations.js';
 
@@ -37,11 +37,15 @@ const BANK_NOTE = {
   removed:      () => t('No longer used for deposits or withdrawals.'),
 };
 
-const cryptoNote = (a) => ({
+const cryptoNote = (a) => a.pendingRemoval && DEST_STATUS[a.status]?.usable
+  ? t('Usable until our team approves the removal.', 'Ekibimiz kaldırmayı onaylayana kadar kullanılabilir.')
+  : ({
   cooling_off: () => (a.hoursLeft ? tf('Usable in {h} hours.', { h: a.hoursLeft }) : t('Usable after the waiting period.')),
   active:      () => t('Ready for withdrawals.'),
   removed:     () => t('No longer used for withdrawals.'),
 }[a.status] ?? (() => ''))();
+
+const cryptoWaitText = () => tf('a waiting period of {h} hours', { h: FIAT_CONFIG.crypto_address_cooling_off_hours });
 
 // "Mine · Own wallet (self-custody)", "Someone else's · Elif Yılmaz · Example Custody"
 export const cryptoOwnerLine = (a) => [
@@ -473,17 +477,20 @@ export function AddCryptoAddressModal({ onClose }) {
   );
 }
 
-// ─── Remove a crypto address (code) ──────────────────────────
+// ─── Remove a crypto address (code, then approval + waiting period) ─
 export function RemoveCryptoAddressModal({ address, onClose }) {
-  const [step, setStep] = useState('confirm');
+  const [step, setStep] = useState('confirm');   // confirm | otp | done
   const [code, setCode] = useState(emptyCode());
+  if (step === 'done') {
+    return <ModalShell onClose={onClose}><Done title={t('Removal requested')} body={tf('Our team will approve the removal, followed by {wait}. You can keep using this address until then.', { wait: cryptoWaitText() }, 'Kaldırma işlemini ekibimiz onaylayacak, ardından {wait} uygulanacak. O zamana kadar bu adresi kullanmaya devam edebilirsiniz.')} onClose={onClose}/></ModalShell>;
+  }
   if (step === 'otp') {
     return (
       <ModalShell onClose={onClose}>
         <OtpBody purpose={t('to remove this address.', 'bu adresi kaldırmak için.')} code={code} setCode={setCode} onClose={onClose}
           onBack={() => { setStep('confirm'); setCode(emptyCode()); }}
-          onConfirm={() => { removeCryptoAddress(address.id); toast(`${address.label} · ${shortAddress(address.address)}`, { title: t('Address removed', 'Adres kaldırıldı') }); onClose(); }}
-          confirmLabel={t('Remove')}/>
+          onConfirm={() => { requestCryptoRemoval(address.id); toast(`${address.label} · ${shortAddress(address.address)}`, { title: t('Removal requested') }); setStep('done'); }}
+          confirmLabel={t('Request removal')}/>
       </ModalShell>
     );
   }
@@ -496,7 +503,7 @@ export function RemoveCryptoAddressModal({ address, onClose }) {
           <div style={{ fontFamily: WMONO, fontSize: 12, color: WBRAND.muted, marginTop: 3, wordBreak: 'break-all' }}>{address.address}</div>
         </div>
         <div style={{ fontFamily: WFONT, fontSize: 12.5, color: WBRAND.ink, lineHeight: 1.55, marginTop: 14 }}>
-          {t('You confirm the removal with a verification code. You cannot withdraw to this address afterwards.', 'Kaldırma işlemini doğrulama koduyla onaylarsınız. Sonrasında bu adrese çekim yapamazsınız.')}
+          {tf('Removing an address needs your verification code and approval by our team, followed by {wait}. You can keep using it until then.', { wait: cryptoWaitText() }, 'Bir adresi kaldırmak için doğrulama kodunuz ve ekibimizin onayı gerekir; ardından {wait} uygulanır. O zamana kadar adresi kullanmaya devam edebilirsiniz.')}
         </div>
       </div>
       <div style={{ padding: '18px 24px 22px', display: 'flex', gap: 8 }}>
@@ -600,6 +607,7 @@ export function CryptoRow({ a, last, onRemove }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
             <span style={rowTitle}>{t(a.label)}</span>
             <StatusPill status={a.status}/>
+            {a.pendingRemoval && <WPill tone="warn">{t('Removal pending approval')}</WPill>}
           </div>
           <div style={rowMono}>{a.address}</div>
           <div style={rowNote}>Ethereum · ERC-20 · {cryptoOwnerLine(a)}</div>
@@ -608,7 +616,7 @@ export function CryptoRow({ a, last, onRemove }) {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, justifyContent: mobile ? 'flex-end' : 'flex-start' }}>
         <WCopyButton text={a.address}/>
-        {a.status !== 'removed' && <button onClick={() => onRemove(a)} style={removeBtn}>{t('Remove')}</button>}
+        {a.status !== 'removed' && !a.pendingRemoval && <button onClick={() => onRemove(a)} style={removeBtn}>{t('Remove')}</button>}
       </div>
     </div>
   );
@@ -656,6 +664,7 @@ export function DestinationCard({ kind, mode, ccy, selectedId, onSelect, navigat
           <div style={{ fontFamily: WMONO, fontSize: 11, color: WBRAND.muted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemSub(it)}</div>
           {dim && pendingNote(it) && <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>{pendingNote(it)}</div>}
         </div>
+        {it.pendingRemoval && <WPill tone="warn">{t('Removal pending approval')}</WPill>}
         <StatusPill status={it.status}/>
       </>
     );

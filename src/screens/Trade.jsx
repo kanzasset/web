@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
-import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wfloor, wamount, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, wCounterparts } from '../lib/index.js';
+import { WBRAND, WFONT, WMONO, wfmt, wparse, wdecimals, wregroup, wamount, WRATES, WBALANCES, WMETA, WTXS, wMakePriceData, wCounterparts } from '../lib/index.js';
 import { WIcon } from '../components/icons.jsx';
 import { AGOLDMark } from '../components/coinicons.jsx';
 import { WCard, WPrimary, WSecondary, WEyebrow, WNum, WMonoNum, WPill } from '../components/primitives.jsx';
 import { WPriceChart, WRangeTabs, WQuoteCountdown } from '../components/charts.jsx';
 import { WAssetSelector, WTimeline } from '../components/shared.jsx';
 import { useIsMobile, useElementWidth } from '../lib/useResponsive.js';
-import { t } from '../lib/i18n.js';
+import { t, tf, getLang } from '../lib/i18n.js';
+import { FEES_CONFIG, tradeQuote, pctLabel } from '../lib/feesConfig.js';
 
 // Fixed AGOLD chip (mirrors the rounded asset chip used in the pay/receive boxes)
 function AGOLDChip() {
@@ -63,7 +64,10 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
   // Switching the pay asset re-applies its precision to what was typed.
   useEffect(() => { setAmount(a => wregroup(a, paySymbol)); }, [paySymbol]);
   const amt = wparse(amount);
-  const out = wfloor(side === 'buy' ? amt * from.rate : amt * to.rate, recvSymbol);
+  // Commission and any conversion fee are deducted from what is received (feesConfig.js).
+  const fees = tradeQuote(paySymbol, recvSymbol, amt);
+  const out = fees.out;
+  const lang = getLang();
 
   // The non-AGOLD asset drives the chart quote + fee panel
   const counter   = side === 'buy' ? from : to;
@@ -173,12 +177,17 @@ export function WebTrade({ navigate, onOpenTx, initialSide = 'buy' }) {
             </div>
             <div style={{ padding: '4px 22px 8px' }}>
               {[
-                { l: t('Spot rate'),  v: side === 'buy' ? `1 AGOLD = ${wfmt(WRATES.AGOLD)} USDT` : `1 AGOLD = ${wfmt(to.rate, wdecimals(to.symbol))} ${to.symbol}` },
-                { l: t('Trade fee'),  v: `0.00% — ${t('promotional')}` },
+                { l: t('Spot rate'), sub: t('The price includes our dealing margin.', 'Fiyata işlem marjımız dahildir.'), v: side === 'buy' ? `1 AGOLD = ${wfmt(WRATES.AGOLD)} USDT` : `1 AGOLD = ${wfmt(to.rate, wdecimals(to.symbol))} ${to.symbol}` },
+                { l: tf('Commission ({pct})', { pct: pctLabel(FEES_CONFIG.trade_commission_pct, lang) }, 'Komisyon ({pct})'), v: `${wfmt(fees.commission, wdecimals(paySymbol))} ${paySymbol}` },
+                ...(fees.hasConversion ? [{ l: tf('Conversion fee ({pct})', { pct: pctLabel(FEES_CONFIG.conversion_fee_pct, lang) }, 'Çevrim ücreti ({pct})'), v: `${wfmt(fees.conversion, wdecimals(paySymbol))} ${paySymbol}` }] : []),
+                { l: t('Estimated total', 'Tahmini toplam'), v: `${wfmt(fees.total, wdecimals(paySymbol))} ${paySymbol}` },
                 { l: t('Settlement'), v: side === 'buy' ? t('Instant on-chain') : t('Instant to balance') },
               ].map((r, i, arr) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
-                  <span style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, fontWeight: 500 }}>{r.l}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, fontWeight: 500 }}>{r.l}</span>
+                    {r.sub && <span style={{ display: 'block', fontFamily: WFONT, fontSize: 10.5, color: WBRAND.muted2, marginTop: 1 }}>{r.sub}</span>}
+                  </span>
                   <span style={{ fontFamily: WFONT, fontSize: 12, fontWeight: 600, color: WBRAND.ink, fontVariantNumeric: 'tabular-nums' }}>{r.v}</span>
                 </div>
               ))}

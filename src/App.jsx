@@ -146,7 +146,7 @@ function AppShell({ onLogout }) {
         </header>
       )}
 
-      <WNotificationsDrawer open={notifsOpen} onClose={() => setNotifsOpen(false)} />
+      <WNotificationsDrawer open={notifsOpen} onClose={() => setNotifsOpen(false)} navigate={navigate} />
 
       {detailTx && (
         <WTxDetailModal

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { WBRAND, WFONT, WMONO } from '../lib/index.js';
 import { WPill } from '../components/primitives.jsx';
-import { t } from '../lib/i18n.js';
+import { t, tf } from '../lib/i18n.js';
+import { getCryptoAddresses, shortAddress } from '../lib/destinations.js';
 import { useIsMobile } from '../lib/useResponsive.js';
 
 const NOTIF_GROUPS = [
@@ -9,7 +10,7 @@ const NOTIF_GROUPS = [
     label: 'Today',
     items: [
       { id: 'n1', tone: 'positive', unread: true,  type: 'Mint',     title: 'Mint completed',                   sub: '1.200 AGOLD · paid 162.98 USDT · tx 9301',              time: '12 min ago',   actionLabel: 'View tx' },
-      { id: 'n2', tone: 'warn',     unread: true,  type: 'Security', title: 'New whitelist pending review',      sub: 'USDC address · 0xDeF456…789aBcD · 8h remaining',        time: '2 hours ago',  actionLabel: 'Review' },
+      { id: 'n2', tone: 'warn',     unread: true,  type: 'Security', live: 'crypto-wait',                                                                            time: '2 hours ago',  actionLabel: 'Review', go: ['profile', 'destinations', 'crypto'] },
       { id: 'n3', tone: 'neutral',  unread: true,  type: 'Price',    title: 'Price alert · AGOLD crossed $135',   sub: 'Spot trading at $135.82 · +0.24% past 24h',             time: '4 hours ago' },
       { id: 'n9', tone: 'warn',     unread: true,  type: 'Deposit',  title: 'Deposit received, under review',    sub: '25,000.00 AED · May 13 · from AE•• •••• 6590',          time: '5 hours ago',  actionLabel: 'View tx' },
       { id: 'n4', tone: 'neutral',  unread: false, type: 'System',   title: 'Login from new device',             sub: 'MacBook Pro · Chrome · Istanbul · 87.245.190.x',        time: '7 hours ago' },
@@ -42,7 +43,21 @@ const TYPE_ICONS = {
   Limit:    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7"/><path d="M12 7v6M12 16v.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>,
 };
 
-function WNotifRow({ n, last }) {
+// The waiting-period notice names the newest crypto address still in its
+// waiting period, with the hours left (sample data, destinations.js).
+function liveText(n) {
+  if (n.live !== 'crypto-wait') return { title: t(n.title), sub: t(n.sub) };
+  const a = getCryptoAddresses().filter(x => x.status === 'cooling_off' && x.hoursLeft).slice(-1)[0];
+  return {
+    title: t('New crypto address in waiting period', 'Yeni kripto adresi bekleme süresinde'),
+    sub: a
+      ? tf('{label} · {address} · usable in {h} hours', { label: a.label, address: shortAddress(a.address), h: a.hoursLeft }, '{label} · {address} · {h} saat sonra kullanılabilir')
+      : t('Usable after the waiting period.'),
+  };
+}
+
+function WNotifRow({ n, last, onAction }) {
+  const { title, sub } = liveText(n);
   const tones = {
     positive: { bg: 'rgba(15,122,71,0.10)',  fg: WBRAND.positive },
     warn:     { bg: 'rgba(183,121,31,0.12)', fg: WBRAND.warn },
@@ -67,14 +82,14 @@ function WNotifRow({ n, last }) {
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{t(n.title)}</span>
+          <span style={{ fontFamily: WFONT, fontSize: 13, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.005em' }}>{title}</span>
           {n.unread && <span style={{ width: 6, height: 6, borderRadius: 3, background: WBRAND.red, flexShrink: 0 }}/>}
         </div>
-        <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 3, lineHeight: 1.45 }}>{t(n.sub)}</div>
+        <div style={{ fontFamily: WFONT, fontSize: 12, color: WBRAND.muted, marginTop: 3, lineHeight: 1.45 }}>{sub}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
           <span style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted2, fontWeight: 500 }}>{t(n.time)}</span>
           {n.actionLabel && (
-            <button style={{
+            <button onClick={n.go ? () => onAction(n.go) : undefined} style={{
               background: 'transparent', border: 'none', cursor: 'pointer', padding: 0,
               fontFamily: WFONT, fontSize: 11, fontWeight: 700, color: WBRAND.red,
               display: 'inline-flex', alignItems: 'center', gap: 3,
@@ -89,7 +104,7 @@ function WNotifRow({ n, last }) {
   );
 }
 
-export function WNotificationsDrawer({ open, onClose }) {
+export function WNotificationsDrawer({ open, onClose, navigate }) {
   const mobile = useIsMobile();
   const [tab, setTab] = useState('all');
 
@@ -186,7 +201,7 @@ export function WNotificationsDrawer({ open, onClose }) {
                 fontFamily: WFONT, fontSize: 10, color: WBRAND.muted, fontWeight: 700,
                 letterSpacing: '0.1em', textTransform: 'uppercase',
               }}>{t(g.label)}</div>
-              {g.items.map((n, i) => <WNotifRow key={n.id} n={n} last={i === g.items.length - 1}/>)}
+              {g.items.map((n, i) => <WNotifRow key={n.id} n={n} last={i === g.items.length - 1} onAction={(go) => { onClose(); navigate && navigate(...go); }}/>)}
             </div>
           ))}
         </div>

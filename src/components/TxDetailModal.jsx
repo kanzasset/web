@@ -41,7 +41,7 @@ export function WTxDetailModal({ tx, onClose, onSupport }) {
         { l: m.counterLabel, v: tx.paid && tx.paid !== '—' ? tx.paid : m.network },
         { l: 'Network', v: m.network },
         { l: 'Date & time', v: `${m.date} · ${m.time}` },
-        { l: 'Network fee', v: tx.type === 'Mint' || tx.type === 'Redeem' ? 'Covered by Kanzasset' : (tx.type === 'Transfer' ? 'Free' : '—') },
+        { l: 'Network fee', v: tx.type === 'Mint' || tx.type === 'Redeem' ? 'Covered by Kanzasset' : '—' },
         ...(tx.fiat?.state === 'returned' ? [{ l: 'Balance', v: 'Amount credited back to your balance' }] : []),
       ];
   const fst = fiatTxStatus(tx);
