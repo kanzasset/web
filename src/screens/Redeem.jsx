@@ -309,7 +309,7 @@ function RedeemPhysicalWeb({ navigate }) {
           {[
             { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
             { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
-            { l: 'Shipping',          v: `Brinks · AED 120 · ${t('fully insured')}` },
+            { l: 'Shipping',          v: 'Brinks · AED 120' },
             { l: 'Estimated arrival', v: t('3–5 business days') },
           ].map((r, i, arr) => (
             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
@@ -358,7 +358,7 @@ function RedeemPhysicalWeb({ navigate }) {
                 { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
                 { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
                 { l: 'Ship to',           v: addr ? `${addr.label} · ${addr.city} — ${addr.line}, ${addr.country}` : '—' },
-                { l: 'Shipping',          v: `Brinks · AED 120 · ${t('fully insured')}` },
+                { l: 'Shipping',          v: 'Brinks · AED 120' },
                 { l: 'Estimated arrival', v: t('3–5 business days') },
               ].map((r, i, arr) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '13px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>

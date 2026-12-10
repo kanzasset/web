@@ -470,7 +470,7 @@ export function AddDestinationModal({ tab, onClose }) {
     },
     shipping: {
       title: t('Add shipping address'),
-      sub: t('We ship insured to UAE, Türkiye, Saudi Arabia and Kuwait.'),
+      sub: t('We ship to UAE, Türkiye, Saudi Arabia and Kuwait.'),
       review: t('Verified instantly'),
       fields: [
         { id: 'label',   label: t('Label'),          placeholder: t('e.g. Home, Office') },
