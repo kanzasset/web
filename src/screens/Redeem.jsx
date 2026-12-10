@@ -309,7 +309,7 @@ function RedeemPhysicalWeb({ navigate }) {
           {[
             { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
             { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
-            { l: 'Shipping',          v: 'Brinks · AED 120' },
+            { l: 'Shipping',          v: `${t('Courier', 'Kurye')} · AED 120` },
             { l: 'Estimated arrival', v: t('3–5 business days') },
           ].map((r, i, arr) => (
             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
@@ -327,7 +327,7 @@ function RedeemPhysicalWeb({ navigate }) {
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', background: WBRAND.surface, borderRadius: 10 }}>
         {WIcon.shield(WBRAND.ink)}
         <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.ink, lineHeight: 1.5 }}>
-          {t('Bars are cast by Ahlatci Gold Refinery, sealed with tamper-evident packaging, and shipped with a serialised assay certificate. Delivery requires ID verification at the door.')}
+          {t('Bars are cast by Ahlatci Gold Refinery and sealed with tamper-evident packaging. Delivery requires ID verification at the door.')}
         </div>
       </div>
 
@@ -358,7 +358,7 @@ function RedeemPhysicalWeb({ navigate }) {
                 { l: 'Bar',               v: `${kgPicked} × 1 kg · 999.5 ${t('fine')} · Ahlatci Gold Refinery` },
                 { l: 'Amount',            v: `${wfmt(kgPicked * 1000, 0)} AGOLD · ≈ $${wfmt(kgPicked * 1000 * WRATES.AGOLD, 0)}` },
                 { l: 'Ship to',           v: addr ? `${addr.label} · ${addr.city} — ${addr.line}, ${addr.country}` : '—' },
-                { l: 'Shipping',          v: 'Brinks · AED 120' },
+                { l: 'Shipping',          v: `${t('Courier', 'Kurye')} · AED 120` },
                 { l: 'Estimated arrival', v: t('3–5 business days') },
               ].map((r, i, arr) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '13px 0', borderBottom: i === arr.length - 1 ? 'none' : `1px solid ${WBRAND.line}` }}>
@@ -449,7 +449,7 @@ function RedeemPhysicalModal({ kg, addr, onClose, onTrack }) {
     { l: t('Amount', 'Miktar'),               v: `${kg} × 1 kg ${t('bar', 'külçe')}` },
     { l: t('Gold', 'Altın'),                  v: `${wfmt(kg * 1000, 4)} AGOLD` },
     { l: t('Ship to', 'Teslimat adresi'),     v: addr ? `${addr.label} · ${addr.city}` : '—' },
-    { l: t('Carrier', 'Taşıyıcı'),            v: 'Brinks Secure Logistics' },
+    { l: t('Carrier', 'Taşıyıcı'),            v: t('Courier', 'Kurye') },
     { l: t('Status', 'Durum'),                v: t('Processing', 'İşleniyor'), pill: true },
   ];
   return (
@@ -601,7 +601,7 @@ export function WebRedeem({ navigate, onOpenTx }) {
                   <div style={{ fontFamily: WMONO, fontSize: 10, color: WBRAND.muted, marginTop: 2 }}>{tx.ts.slice(11, 16)}</div>
                 </div>
                 <WMonoNum size={12} color={WBRAND.ink}>{wfmt(Math.abs(tx.amount), 4)} AGOLD</WMonoNum>
-                <WMonoNum size={12} color={WBRAND.ink}>{tx.paid}</WMonoNum>
+                <WMonoNum size={12} color={WBRAND.ink}>{t(tx.paid)}</WMonoNum>
                 <WMonoNum size={11} color={WBRAND.muted}>{wfmt(WRATES.AGOLD)} USDT</WMonoNum>
                 <WPill tone={tx.status === 'completed' ? 'positive' : 'warn'} style={{ justifySelf: 'start' }}>{t(tx.status[0].toUpperCase() + tx.status.slice(1))}</WPill>
               </div>
@@ -661,7 +661,7 @@ export function WebPhysicalRedeem({ navigate, onOpenTx }) {
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontFamily: WFONT, fontSize: 14, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.01em' }}>{wfmt(kg, 0)} kg {t('gold', 'altın')}</div>
-                        <div style={{ fontFamily: WFONT, fontSize: 11.5, color: WBRAND.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tx.ts.slice(0, 10)} · {tx.paid}</div>
+                        <div style={{ fontFamily: WFONT, fontSize: 11.5, color: WBRAND.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tx.ts.slice(0, 10)} · {t(tx.paid)}</div>
                       </div>
                       <WPill tone={st.tone} style={{ flexShrink: 0 }}>{t(st.en, st.tr)}</WPill>
                     </div>

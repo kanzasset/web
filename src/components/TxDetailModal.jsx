@@ -17,7 +17,7 @@ export function txMeta(tx) {
     Deposit:  { title: 'Deposit',     network: isFiatCurrency(tx.asset) ? 'Bank transfer · UAE' : 'Ethereum · ERC-20', counterLabel: isFiatCurrency(tx.asset) ? 'Sender account' : 'Source' },
     Withdraw: { title: 'Withdraw',    network: isFiatCurrency(tx.asset) ? 'Bank transfer · UAE' : 'Bank wire · SWIFT', counterLabel: 'Destination' },
     Transfer: { title: 'Transfer',    network: 'Kanzasset internal', counterLabel: 'Counterparty' },
-    Delivery: { title: 'Physical delivery', network: "Brink's secure logistics", counterLabel: 'Destination' },
+    Delivery: { title: 'Physical delivery', network: 'Courier', counterLabel: 'Destination' },
   }[tx.type] || { title: tx.type, network: '—', counterLabel: 'Detail' };
   return { ...base, pos, date, time };
 }
@@ -33,7 +33,7 @@ export function WTxDetailModal({ tx, onClose, onSupport }) {
         { l: 'Transaction ID', v: tx.id, mono: true },
         { l: 'Amount', v: `${wfmt(Math.abs(tx.amount), wdecimals(tx.asset))} ${tx.asset}` },
         { l: 'Destination', v: tx.paid && tx.paid !== '—' ? tx.paid : '—' },
-        { l: 'Carrier', v: 'Brinks Secure Logistics' },
+        { l: 'Carrier', v: 'Courier' },
         { l: 'Date & time', v: `${m.date} · ${m.time}` },
       ]
     : [

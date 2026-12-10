@@ -348,43 +348,6 @@ export function TxHistoryCard({ title, subtitle, types, navigate, onOpenTx, limi
   );
 }
 
-// Proof of Reserve strip — moved off the dashboard; shown under Support so it
-// lives with the platform's trust/verification material.
-export function ProofOfReserveCard() {
-  const rows = [
-    { k: t('Tokens in circulation'), v: '142,718.4203 AGOLD' },
-    { k: t('Physical gold reserve'), v: '142.72 kg' },
-    { k: t('Reserve ratio'), v: '100.00%' },
-  ];
-  return (
-    <WCard padding={0}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, padding: '18px 22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 260px', minWidth: 0 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: WBRAND.surface, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{WIcon.vault()}</div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: WFONT, fontSize: 14, fontWeight: 700, color: WBRAND.ink, letterSpacing: '-0.01em' }}>{t('Proof of Reserve')}</span>
-            </div>
-            <div style={{ fontFamily: WFONT, fontSize: 11, color: WBRAND.muted, marginTop: 2 }}>Ahlatcı Metal Refinery FZCO</div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>
-          {rows.map((r, i) => (
-            <div key={i}>
-              <div style={{ fontFamily: WFONT, fontSize: 10, color: WBRAND.muted, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{r.k}</div>
-              <WMonoNum size={13} style={{ marginTop: 3, display: 'block' }}>{r.v}</WMonoNum>
-            </div>
-          ))}
-        </div>
-        <button style={{ marginLeft: 'auto', padding: '11px 14px', borderRadius: 8, background: WBRAND.surface, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontFamily: WFONT, fontSize: 12, fontWeight: 600, color: WBRAND.ink, flexShrink: 0 }}>
-          <span>{t('View proof-of-reserves report')}</span>
-          {WIcon.external(WBRAND.muted)}
-        </button>
-      </div>
-    </WCard>
-  );
-}
-
 // ─── One-time code step (2FA) ─────────────────────────────────
 // Same look as the withdrawal verification: channel card, six digit boxes,
 // resend link and expiry countdown. Used for bank-account add/remove.

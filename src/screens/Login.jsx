@@ -55,7 +55,7 @@ export function WAuthLayout({ children }) {
           <span style={{ fontFamily: WFONT, fontWeight: 800, fontSize: 21, letterSpacing: '-0.02em' }}>Kanzasset</span>
         </div>
 
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative', margin: 'auto 0' }}>
           <AGOLDMark size={52}/>
           <h2 style={{ margin: '24px 0 0', fontFamily: WFONT, fontSize: 34, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{t('Gold you can hold,')}<br/><span className="kz-gold-text">{t('tokenised.')}</span></h2>
           <p style={{ margin: '16px 0 0', fontFamily: WFONT, fontSize: 14, lineHeight: 1.6, color: 'rgba(255,255,255,0.6)', maxWidth: 360 }}>
@@ -63,20 +63,6 @@ export function WAuthLayout({ children }) {
           </p>
         </div>
 
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18 }}>
-          {[
-            { k: t('Reserve ratio'), v: '100%' },
-            { k: t('Vaulted gold'), v: '142.7 kg' },
-          ].map((s, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-              {i > 0 && <span style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.14)' }}/>}
-              <div>
-                <div style={{ fontFamily: WFONT, fontSize: 17, fontWeight: 800, letterSpacing: '-0.02em' }}>{s.v}</div>
-                <div style={{ fontFamily: WFONT, fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>{s.k}</div>
-              </div>
-            </div>
-          ))}
-        </div>
       </div>
 
       {/* Right form area */}
