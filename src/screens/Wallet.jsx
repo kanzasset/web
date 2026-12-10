@@ -3,14 +3,13 @@ import { WBRAND, WFONT, wfmt, wdecimals, wTotalIn, WRATES, WBALANCES, WMETA } fr
 import { t } from '../lib/i18n.js';
 import { WIcon } from '../components/icons.jsx';
 import { WCoinDot } from '../components/coinicons.jsx';
-import { WCard, WSecondary, WGhost, WEyebrow, WNum, WMonoNum, WSectionTitle, useCountUp } from '../components/primitives.jsx';
+import { WCard, WSecondary, WEyebrow, WNum, WMonoNum, WSectionTitle, useCountUp } from '../components/primitives.jsx';
 import { AssetActionBtn } from '../components/shared.jsx';
 import { useIsMobile, useElementWidth } from '../lib/useResponsive.js';
 
 export function WebWallet({ navigate }) {
   const mobile = useIsMobile();
   const [currency, setCurrency] = useState('USDT');
-  const [kindFilter, setKindFilter] = useState('all');
 
   const allAssets = Object.keys(WMETA).map(s => {
     const bal = WBALANCES[s];
@@ -24,13 +23,7 @@ export function WebWallet({ navigate }) {
   const totalUSDT = allAssets.reduce((a, c) => a + c.valUSDT, 0);
   allAssets.forEach(a => { a.alloc = (a.valUSDT / totalUSDT) * 100; });
 
-  const assets = allAssets
-    .filter(a => {
-      if (kindFilter === 'crypto') return a.kind === 'crypto';
-      if (kindFilter === 'fiat')   return a.kind === 'fiat';
-      return true;
-    })
-    .sort((a, b) => b.valUSDT - a.valUSDT);
+  const assets = [...allAssets].sort((a, b) => b.valUSDT - a.valUSDT);
 
   const total = wTotalIn(currency);
   const totalAed = wTotalIn('AED');
@@ -97,11 +90,6 @@ export function WebWallet({ navigate }) {
       <WCard padding={0}>
         <div style={{ padding: '18px 22px 14px', borderBottom: `1px solid ${WBRAND.line}`, display: 'flex', flexDirection: mobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 12 : 0 }}>
           <WSectionTitle title={t('All assets')} sub={`${assets.length} ${t('of')} ${allAssets.length} ${t('shown · sorted by value')}`} style={{ marginBottom: 0 }}/>
-          <div style={{ display: 'flex', gap: 4 }}>
-            <WGhost active={kindFilter === 'all'}    onClick={() => setKindFilter('all')}>{t('All')}</WGhost>
-            <WGhost active={kindFilter === 'crypto'} onClick={() => setKindFilter('crypto')}>{t('Crypto')}</WGhost>
-            <WGhost active={kindFilter === 'fiat'}   onClick={() => setKindFilter('fiat')}>{t('Fiat')}</WGhost>
-          </div>
         </div>
 
         <div style={{ overflowX: (mobile || tableScroll) ? 'auto' : 'visible', WebkitOverflowScrolling: 'touch' }}>
@@ -112,9 +100,7 @@ export function WebWallet({ navigate }) {
           ))}
         </div>
 
-        {assets.length === 0 ? (
-          <div style={{ padding: '40px 22px', textAlign: 'center', fontFamily: WFONT, fontSize: 13, color: WBRAND.muted }}>{t('No assets match this filter.')}</div>
-        ) : assets.map((a, i) => {
+        {assets.map((a, i) => {
           const zero = a.balance === 0;
           const priceStr = a.symbol === 'AGOLD' ? '$135.82' : a.symbol === 'AED' ? '$0.272' : a.symbol === 'EUR' ? '$1.080' : '$1.000';
           return (

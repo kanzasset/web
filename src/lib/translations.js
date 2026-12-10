@@ -482,7 +482,6 @@ export const tr = {
   "New whitelist pending": "Yeni adres onayı bekliyor",
   "Newest": "En Yeni",
   "Next": "Sonraki",
-  "No assets match this filter.": "Bu filtreyle eşleşen varlık yok.",
   "No notifications.": "Bildirim yok.",
   "No transactions match the current filters.": "Mevcut filtrelerle eşleşen işlem bulunamadı.",
   "No unread notifications.": "Okunmamış bildirim yok.",

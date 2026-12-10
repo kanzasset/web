@@ -45,20 +45,14 @@ function WTokenSelect({ value, exclude, onChange }) {
   const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('all');   // all | crypto | fiat
   const ql = q.toLowerCase();
   const match = (s) => s.toLowerCase().includes(ql) || t(WMETA[s].name).toLowerCase().includes(ql) || WMETA[s].name.toLowerCase().includes(ql);
   const base = wCounterparts(exclude).filter(match);
   const cryptos = base.filter(s => WMETA[s].kind === 'crypto');
   const fiats   = base.filter(s => WMETA[s].kind === 'fiat');
-  const cats = [
-    { id: 'all',    label: t('All', 'Tümü') },
-    { id: 'crypto', label: t('Crypto', 'Kripto') },
-    { id: 'fiat',   label: t('Fiat', 'İtibari Para') },
-  ];
   const pick = (s) => { onChange(s); setOpen(false); };
-  const showCrypto = (cat === 'all' || cat === 'crypto') && cryptos.length > 0;
-  const showFiat   = (cat === 'all' || cat === 'fiat')   && fiats.length > 0;
+  const showCrypto = cryptos.length > 0;
+  const showFiat   = fiats.length > 0;
 
   return (
     <>
@@ -94,20 +88,6 @@ function WTokenSelect({ value, exclude, onChange }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: WBRAND.surface, border: `1px solid ${WBRAND.line}`, borderRadius: 12, padding: '10px 14px' }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke={WBRAND.muted} strokeWidth="1.8"/><path d="M20 20l-3-3" stroke={WBRAND.muted} strokeWidth="1.8" strokeLinecap="round"/></svg>
                 <input autoFocus={!mobile} value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search name or symbol', 'İsim veya sembol ara')} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: WFONT, fontSize: 14, color: WBRAND.ink }}/>
-              </div>
-              {/* Category tabs */}
-              <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-                {cats.map(c => {
-                  const on = cat === c.id;
-                  return (
-                    <button key={c.id} onClick={() => setCat(c.id)} style={{
-                      padding: '7px 14px', borderRadius: 999, cursor: 'pointer',
-                      border: `1px solid ${on ? WBRAND.ink : WBRAND.line}`,
-                      background: on ? WBRAND.ink : WBRAND.white, color: on ? WBRAND.white : WBRAND.muted,
-                      fontFamily: WFONT, fontSize: 12.5, fontWeight: 700,
-                    }}>{c.label}</button>
-                  );
-                })}
               </div>
             </div>
             <div style={{ overflowY: 'auto', padding: '0 8px 10px' }}>
